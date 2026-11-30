@@ -246,7 +246,6 @@ Whiteboard "what happens between sending a prompt and receiving a token," includ
 - [x] ✅ `LangChain for LLM Application Development` (LangChain) — ~1h30m — chains, memory, agents.
 - [x] ✅ `Functions, Tools and Agents with LangChain` (LangChain) — ~1h — tool/function calling.
 - [x] ✅ `LangChain: Chat with Your Data` (LangChain) — ~1h — RAG with LangChain (preview of Stage 4).
-- [ ] ✅ `Serverless LLM Apps with Amazon Bedrock` (AWS) — ~1h — cloud provider auth, multi-model, cost/latency.
 
 **3.3 AI-assisted engineering workflows**
 - [ ] ✅ `Claude Code: A Highly Agentic Coding Assistant` (Anthropic) — 2h
@@ -276,7 +275,7 @@ Whiteboard "what happens between sending a prompt and receiving a token," includ
 
 ### 📌 Coverage & Notes
 - **Coverage 3.1:** AI Prompting, ChatGPT Prompt Eng, Reasoning with o1 — ✅ Strong.
-- **Coverage 3.2:** ChatGPT API, LangChain ×3, Bedrock — ✅ Strong (add Vercel AI SDK for UI).
+- **Coverage 3.2:** ChatGPT API, LangChain ×3 — ✅ Strong (add Vercel AI SDK for UI).
 - **Coverage 3.3:** Claude Code, Spec-Driven Dev, AI Code Review — ✅ Strong.
 - **Gap:** LiteLLM / model routing & fallbacks — LiteLLM docs.
 

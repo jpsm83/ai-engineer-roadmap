@@ -73,7 +73,7 @@ def create_python_agent(llm, tool, verbose=True, **kwargs):
 # After 2024-06-12 the model is gpt-4o-mini; on or before that date it is gpt-5-nano.
 current_date = datetime.datetime.now().date()
 
-target_date = datetime.date(2024, 6, 12)
+target_date = datetime.date(2028, 1, 1)
 
 if current_date > target_date:
     llm_model = "gpt-4o-mini"

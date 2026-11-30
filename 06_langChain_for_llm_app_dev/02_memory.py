@@ -75,7 +75,7 @@ warnings.filterwarnings('ignore')
 
 current_date = datetime.datetime.now().date()
 
-target_date = datetime.date(2024, 6, 12)
+target_date = datetime.date(2028, 1, 1)
 
 if current_date > target_date:
     llm_model = "gpt-5-nano"
