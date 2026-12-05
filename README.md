@@ -215,13 +215,13 @@ Whiteboard "what happens between sending a prompt and receiving a token," includ
 
 #### 3.2 LLM Integration
 - [x] OpenAI API (Chat Completions, structured outputs, tool use)
-- [ ] Anthropic Claude API (Messages API, tool use)
-- [ ] One cloud abstraction layer (Bedrock, Vertex, or Azure OpenAI) — auth, cost, latency
-- [ ] LiteLLM or equivalent model-agnostic abstraction (provider switching, fallbacks)
-- [ ] Pure Python integration with no framework — understand what frameworks hide
-- [ ] LangChain & LangGraph fundamentals
-- [ ] 🔥 LlamaIndex fundamentals (indexes, query engines, tool-using agents) — video Step 6 pairs it with LangChain
-- [ ] Streaming responses (SSE / token streaming)
+- [x] Anthropic Claude API (Messages API, tool use)
+- [x] One cloud abstraction layer (Bedrock, Vertex, or Azure OpenAI) — auth, cost, latency
+- [x] LiteLLM or equivalent model-agnostic abstraction (provider switching, fallbacks)
+- [x] Pure Python integration with no framework — understand what frameworks hide
+- [x] LangChain & LangGraph fundamentals
+- [x] 🔥 LlamaIndex fundamentals (indexes, query engines, tool-using agents) — video Step 6 pairs it with LangChain
+- [x] Streaming responses (SSE / token streaming)
 
 #### 3.3 AI-Assisted Engineering Workflows
 > 🔥 **Video Step 9:** use AI tools (Cursor, Claude Code, Warp) daily — it multiplies output and teaches you how to design your own AI systems.
@@ -248,7 +248,7 @@ Whiteboard "what happens between sending a prompt and receiving a token," includ
 - [x] ✅ `LangChain: Chat with Your Data` (LangChain) — ~1h — RAG with LangChain (preview of Stage 4).
 
 **3.3 AI-assisted engineering workflows**
-- [ ] ✅ `Claude Code: A Highly Agentic Coding Assistant` (Anthropic) — 2h
+- [x] ✅ `Claude Code: A Highly Agentic Coding Assistant` (Anthropic) — 2h
 - [ ] ✅ `Spec-Driven Development with Coding Agents` (JetBrains) — 1h16m
 - [ ] ✅ `AI Coding Workflows: From Cloud to Local` (JetBrains) — 1h32m
 - [ ] ✅ `AI Code Review` (Qodo) — 1h4m

@@ -51,7 +51,6 @@ print(moderation_output)
 
 # prompt injection
 
-
 system_message = f"""
 Assistant responses must be in Italian. \
 If the user says something in another language, \

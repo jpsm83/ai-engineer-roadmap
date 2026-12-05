@@ -91,7 +91,7 @@ def get_current_temperature(latitude: float, longitude: float) -> dict:
 # invoke runs the tool with a dict of arguments. Tools are not called like normal functions.
 # print(get_current_temperature.invoke({"latitude": 13, "longitude": 14}))
 
-# Second tool. No args_schema: LangChain infers one string argument, query, from the signature.
+# Second tool. No args_schemLangChain infers one string argument, query, from the signature.
 # The docstring is what tells the model this tool is for general knowledge, not weather.
 @tool
 def search_wikipedia(query: str) -> str:

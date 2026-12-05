@@ -138,7 +138,7 @@ Top row runs offline (batch + incremental). Bottom row runs per request.
 
 ### 1.5 Step by Step
 
-1. Parse PDFs/HTML and keep metadata: source, date, ACL, section
+1. Parse PDFs/HTML and keep metadatsource, date, ACL, section
 2. Chunk by structure with 10-15% overlap; store parent doc id
 3. Embed in batches; build sharded HNSW / IVF-PQ index
 4. Query: rewrite, pre-filter by tenant/ACL, hybrid retrieve
@@ -368,7 +368,7 @@ flowchart TD
 1. Parse with a layout-aware tool; keep numbering (8.2, 8.2(a))
 2. Split on headings/numbered clauses; merge tiny, sub-split long ones at (a)(b)(c)
 3. Prepend header: “MSA – Acme | §9.2 Indemnification”
-4. Metadata: party, effective date, governing law, clause type, version
+4. Metadatparty, effective date, governing law, clause type, version
 5. Store definitions as separate linked chunks
 6. Index child clauses; send parent section + neighbours to the LLM
 
@@ -1455,7 +1455,7 @@ AI Engineering Notebook | 40 / 179
 
 ### 13.7 Worked Example
 
-Schema: {name: string, age: integer between 0 and 120}. The model can never write age as “thirty”. If it writes age 250 (valid type, invalid value) the rule check fails and the retry message says “age must be 0 to 120”.
+Schem{name: string, age: integer between 0 and 120}. The model can never write age as “thirty”. If it writes age 250 (valid type, invalid value) the rule check fails and the retry message says “age must be 0 to 120”.
 
 ### 13.8 Numbers & Metrics
 
@@ -2232,7 +2232,7 @@ flowchart TD
 
 ### 20.5 Step by Step
 
-1. Clean data: quality over quantity; dedupe; consistent format
+1. Clean datquality over quantity; dedupe; consistent format
 2. Hold out ~10% validation and a separate test set
 3. Pick a 1-8B instruct base with a suitable license
 4. Apply the model's chat template; train loss on assistant tokens only
@@ -2471,7 +2471,7 @@ AI Engineering Notebook | 69 / 179
 ### 22.6 Step by Step
 
 1. Return a streaming response with the headers above
-2. Format events: id: 17 newline data: {token} blank line; flush each chunk
+2. Format events: id: 17 newline dat{token} blank line; flush each chunk
 3. Disable gzip and buffering on the proxy for this route
 4. Detect disconnect (abort signal / is_disconnected) and cancel the upstream call
 5. To support resume, append tokens to Redis keyed by message id; replay after Last-Event-ID
@@ -4271,7 +4271,7 @@ AI Engineering Notebook | 129 / 179
 
 1. Compute a content hash to remove exact duplicates; use MinHash, SimHash or embedding similarity (e.g. above 0.95) for near duplicates
 2. Choose the canonical copy by source authority, completeness and recency; keep links to the others
-3. Add metadata: doc id, version, effective date, expiry, status, owner, authority rank
+3. Add metadatdoc id, version, effective date, expiry, status, owner, authority rank
 4. Mark old versions superseded instead of deleting, so history still exists for audits
 5. Filter retrieval to status = active and the right effective date; boost newer versions
 6. Detect conflicts by comparing retrieved chunks on the same topic (rules or an LLM check)
@@ -4483,7 +4483,7 @@ Every element becomes a chunk of the right shape.
 4. Write a one-line summary and key values for each table, and index both
 5. Caption charts and images with a vision model; store the image and its caption, plus nearby text
 6. Chunk by section; never cut a table, list or figure caption in the middle
-7. Add metadata: element type, page, section, source; boost tables for numeric questions
+7. Add metadatelement type, page, section, source; boost tables for numeric questions
 8. Evaluate by element type: table question recall, scan OCR accuracy, figure retrieval
 
 AI Engineering Notebook | 137 / 179
@@ -4998,8 +4998,8 @@ AI Engineering Notebook | 156 / 179
 %%{init: {"flowchart": {"wrappingWidth": 240, "htmlLabels": true, "nodeSpacing": 12, "rankSpacing": 18, "padding": 6}}}%%
 flowchart TD
   n1["Full: all weights + grads + Adam<br/>≈ 16 bytes / param"]
-  n2["LoRA: frozen 16-bit base + small<br/>matrices<br/>≈ 2 bytes / param + tiny"]
-  n3["QLoRA: frozen 4-bit base + LoRA<br/>≈ 0.5-0.7 bytes / param + tiny"]
+  n2["LoRfrozen 16-bit base + small<br/>matrices<br/>≈ 2 bytes / param + tiny"]
+  n3["QLoRfrozen 4-bit base + LoRA<br/>≈ 0.5-0.7 bytes / param + tiny"]
   n4["Adapters: frozen base + bottleneck<br/>layers<br/>≈ 2 bytes / param + small"]
   n1 ~~~ n2
   n2 ~~~ n3
@@ -5012,7 +5012,7 @@ Approximate memory per base parameter during training, before activations.
 
 1. Full: every weight has a gradient and two optimizer values, so memory is roughly 8 times the model size.
 2. LoRA and adapters: only the small new parts need gradients, so memory is close to the cost of holding the base model.
-3. QLoRA: shrinks the frozen base to 4 bits, so even the base weights cost little; computation still happens in higher precision.
+3. QLoRshrinks the frozen base to 4 bits, so even the base weights cost little; computation still happens in higher precision.
 
 ### 45.5 Step by Step
 
@@ -5051,7 +5051,7 @@ A team has one 24 GB GPU and wants a support model on Llama-class 8B. Full tunin
 ### 45.9 Trade-offs
 
 - Full tuning: highest ceiling, highest cost and largest artifacts
-- LoRA: good quality, mergeable, cheap; QLoRA: cheapest, slightly slower and less precise
+- LoRgood quality, mergeable, cheap; QLoRcheapest, slightly slower and less precise
 - Adapters: modular but add latency; LoRA is usually preferred for serving
 
 ### 45.10 Interview Answer (30 sec)
@@ -5356,7 +5356,7 @@ AI Engineering Notebook | 169 / 179
 
 ### 48.5 Step by Step
 
-1. Move all prompts into versioned files with ids and metadata: model, temperature, schema, owner
+1. Move all prompts into versioned files with ids and metadatmodel, temperature, schema, owner
 2. Build a test set of 100-500 cases from real traffic, including edge cases and past failures
 3. Write deterministic checks: schema validity, length, required or forbidden content, tool-call format
 4. Add quality scoring: exact or fuzzy match where possible, LLM-judge rubric where not (calibrated on human labels)

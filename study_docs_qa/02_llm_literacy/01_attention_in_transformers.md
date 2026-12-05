@@ -6,47 +6,47 @@
 
 ### Attention and Transformers
 
-**Q: What is attention?**
-A: For each token, compare its **query** against every token's **key**; softmax turns the similarities into weights that combine the **values**. Result: a context-aware embedding — the same word gets different numbers depending on its context.
+**Question: What is attention?**
+For each token, compare its **query** against every token's **key**; softmax turns the similarities into weights that combine the **values**. Result: a context-aware embedding — the same word gets different numbers depending on its context.
 
-**Q: Why was attention a breakthrough?**
-A: RNNs (recurrent neural network) compressed a whole sentence into one fixed vector and processed tokens sequentially. Attention connects every token to every other token directly, preserves per-token vectors, and parallelizes on GPUs.
+**Question: Why was attention a breakthrough?**
+RNNs (recurrent neural network) compressed a whole sentence into one fixed vector and processed tokens sequentially. Attention connects every token to every other token directly, preserves per-token vectors, and parallelizes on GPUs.
 
-**Q: What is the Transformer?**
-A: The architecture from *"Attention Is All You Need"* (Vaswani et al., Google Brain, 2017). Three building blocks: **word embedding**, **positional encoding**, **attention**. Basis of modern LLMs.
+**Question: What is the Transformer?**
+The architecture from *"Attention Is All You Need"* (Vaswani et al., Google Brain, 2017). Three building blocks: **word embedding**, **positional encoding**, **attention**. Basis of modern LLMs.
 
-**Q: Where did attention come from?**
-A: Mid-2010s machine translation needed alignment across differing word orders/lengths. Bengio's (Montreal) and Manning's (Stanford) groups independently built encoder-decoder attention: the encoder produced one vector per word; the decoder weighted the relevant input vectors at each output step. The 2017 paper generalized this.
+**Question: Where did attention come from?**
+Mid-2010s machine translation needed alignment across differing word orders/lengths. Bengio's (Montreal) and Manning's (Stanford) groups independently built encoder-decoder attention: the encoder produced one vector per word; the decoder weighted the relevant input vectors at each output step. The 2017 paper generalized this.
 
-**Q: How do BERT (bidirectional encoder representations from transformers) and GPT (generative pre-trained transformer) relate?**
-A: BERT (bidirectional encoder representations from transformers) uses the **encoder** (basis of embedding models for RAG/recommenders). GPT (generative pre-trained transformer) uses the **decoder** (basis of ChatGPT (generative pre-trained transformer) and most modern LLMs). The original used 6 attention layers; Llama 3.2-405B uses 126 — same architecture.
+**Question: How do BERT (bidirectional encoder representations from transformers) and GPT (generative pre-trained transformer) relate?**
+BERT (bidirectional encoder representations from transformers) uses the **encoder** (basis of embedding models for RAG/recommenders). GPT (generative pre-trained transformer) uses the **decoder** (basis of ChatGPT (generative pre-trained transformer) and most modern LLMs). The original used 6 attention layers; Llama 3.2-405B uses 126 — same architecture.
 
 ### Embeddings and Position
 
-**Q: What is word embedding?**
-A: A layer converting tokens (words, word parts, symbols) into numeric vectors, typically 512+ dimensions, because neural networks need numeric input.
+**Question: What is word embedding?**
+A layer converting tokens (words, word parts, symbols) into numeric vectors, typically 512+ dimensions, because neural networks need numeric input.
 
-**Q: Why train embeddings instead of assigning random numbers?**
-A: Random numbers make similar words unrelated. Training on next-word prediction clusters words used in similar contexts (e.g., "great"/"awesome"); multiple numbers capture different senses (sincere vs. sarcastic "great"). The learned input-to-activation weights *are* the embeddings.
+**Question: Why train embeddings instead of assigning random numbers?**
+Random numbers make similar words unrelated. Training on next-word prediction clusters words used in similar contexts (e.g., "great"/"awesome"); multiple numbers capture different senses (sincere vs. sarcastic "great"). The learned input-to-activation weights *are* the embeddings.
 
-**Q: Why does context length matter, and what fixes word order?**
-A: Predicting from one preceding word gives little context; using several preceding words helps but still ignores order (who ate whom). **Positional encoding** injects position information so order matters.
+**Question: Why does context length matter, and what fixes word order?**
+Predicting from one preceding word gives little context; using several preceding words helps but still ignores order (who ate whom). **Positional encoding** injects position information so order matters.
 
-**Q: What is a context-aware (contextualized) embedding?**
-A: The post-attention representation reflecting relationships with other tokens. Unlike word embeddings, these cluster similar sentences and documents; used for clustering, semantic search, and classifiers (neural nets or logistic regression).
+**Question: What is a context-aware (contextualized) embedding?**
+The post-attention representation reflecting relationships with other tokens. Unlike word embeddings, these cluster similar sentences and documents; used for clustering, semantic search, and classifiers (neural nets or logistic regression).
 
 ---
 
 ## Part 2 — Self-Attention
 
-**Q: What is self-attention?**
-A: Attention where Q, K, and V (query, key value) all come from the same sequence. It computes similarity between every token and all others — including later tokens — then builds new representations, so a pronoun can attach to the noun it refers to.
+**Question: What is self-attention?**
+Attention where Q, K, and V (query, key value) all come from the same sequence. It computes similarity between every token and all others — including later tokens — then builds new representations, so a pronoun can attach to the noun it refers to.
 
-**Q: What are Query, Key, and Value?**
-A: An analogy from search: the **query** is the search term, **keys** are the records compared against it, and the **value** is what you get back for a match.
+**Question: What are Query, Key, and Value?**
+An analogy from search: the **query** is the search term, **keys** are the records compared against it, and the **value** is what you get back for a match.
 
-**Q: What is the equation, step by step?**
-A: `Attention(Q,K,V) = softmax(QKᵀ / √d_k) · V`
+**Question: What is the equation, step by step?**
+`Attention(Q,K,V) = softmax(QKᵀ / √d_k) · V`
 1. `X` = word embeddings + positional encoding (one row per token).
 2. `Q = XW_q`, `K = XW_k`, `V = XW_v` using learned weights.
 3. `QKᵀ` = dot product of every query with every key (all similarity scores).
@@ -54,104 +54,104 @@ A: `Attention(Q,K,V) = softmax(QKᵀ / √d_k) · V`
 5. Row-wise softmax → weights summing to 1.
 6. Weights `· V` → weighted average of values = final score per token.
 
-**Q: Why transpose K?**
-A: Required for the matrix multiplication *and* — more importantly — it computes every query–key dot product.
+**Question: Why transpose K?**
+Required for the matrix multiplication *and* — more importantly — it computes every query–key dot product.
 
-**Q: What is a dot product?**
-A: The sum of element-wise products. It is an unscaled similarity measure, closely related to cosine similarity (which scales to [-1, 1]).
+**Question: What is a dot product?**
+The sum of element-wise products. It is an unscaled similarity measure, closely related to cosine similarity (which scales to [-1, 1]).
 
-**Q: Why divide by √d_k?**
-A: Large dimensions produce large dot products, making softmax too sharp and hurting training. The authors reported better performance; simple √d_k scaling is not a systematic normalization.
+**Question: Why divide by √d_k?**
+Large dimensions produce large dot products, making softmax too sharp and hurting training. The authors reported better performance; simple √d_k scaling is not a systematic normalization.
 
-**Q: What does the softmax do?**
-A: Converts each row of scaled similarities into positive weights summing to 1 — the share of influence each token has on a given token.
+**Question: What does the softmax do?**
+Converts each row of scaled similarities into positive weights summing to 1 — the share of influence each token has on a given token.
 
-**Q: Why multiply the weights by V?**
-A: The weights say how much each token contributes; multiplying and summing gives a weighted average of values.
+**Question: Why multiply the weights by V?**
+The weights say how much each token contributes; multiplying and summing gives a weighted average of values.
 
-**Q: How can you summarize the attention equation?**
-A: Scaled dot-product similarities → softmax percentages → scale and combine the values.
+**Question: How can you summarize the attention equation?**
+Scaled dot-product similarities → softmax percentages → scale and combine the values.
 
 ---
 
 ## Part 3 — Masked Self-Attention
 
-**Q: How does self-attention differ from masked self-attention?**
-A: Self-attention sees tokens before **and after** the current token. Masked self-attention ignores everything after it.
+**Question: How does self-attention differ from masked self-attention?**
+Self-attention sees tokens before **and after** the current token. Masked self-attention ignores everything after it.
 
-**Q: How does the math change?**
-A: Only the mask matrix `M` is added: `softmax(QKᵀ/√d_k + M) · V`. Q, K, V (query, key, value) are computed identically.
+**Question: How does the math change?**
+Only the mask matrix `M` is added: `softmax(QKᵀ/√d_k + M) · V`. Q, K, V (query, key, value) are computed identically.
 
-**Q: What is in the mask?**
-A: `0` for allowed positions, `-∞` (negative infinity) for hidden ones. Adding 0 changes nothing; `-∞` (negative infinity) becomes 0% after softmax.
+**Question: What is in the mask?**
+`0` for allowed positions, `-∞` (negative infinity) for hidden ones. Adding 0 changes nothing; `-∞` (negative infinity) becomes 0% after softmax.
 
-**Q: Why `-∞` (negative infinity) instead of zero?**
-A: Zeroing a score before softmax still leaves it with probability after normalization. `-∞` (negative infinity) guarantees exactly 0%.
+**Question: Why `-∞` (negative infinity) instead of zero?**
+Zeroing a score before softmax still leaves it with probability after normalization. `-∞` (negative infinity) guarantees exactly 0%.
 
-**Q: What does a causal mask look like?**
-A: Lower-triangular: token 1 attends only to itself; token 2 to the first two; token 3 to all three, and so on.
+**Question: What does a causal mask look like?**
+Lower-triangular: token 1 attends only to itself; token 2 to the first two; token 3 to all three, and so on.
 
-**Q: How is the mask built in PyTorch?**
-A: `mask = torch.tril(torch.ones(3, 3)); mask = mask == 0` marks the upper triangle `True`. `scaled_sims.masked_fill(mask=mask, value=-1e9)` runs before softmax. `True` means hide that score. The scripts use `-1e9` rather than `-inf`.
+**Question: How is the mask built in PyTorch?**
+`mask = torch.tril(torch.ones(3, 3)); mask = mask == 0` marks the upper triangle `True`. `scaled_sims.masked_fill(mask=mask, value=-1e9)` runs before softmax. `True` means hide that score. The scripts use `-1e9` rather than `-inf`.
 
-**Q: What is an encoder-only transformer?**
-A: It uses only self-attention and produces context-aware embeddings for clustering, search, and classification. BERT (bidirectional encoder representations from transformers) is the main example.
+**Question: What is an encoder-only transformer?**
+It uses only self-attention and produces context-aware embeddings for clustering, search, and classification. BERT (bidirectional encoder representations from transformers) is the main example.
 
-**Q: What is a decoder-only transformer?**
-A: It uses only masked self-attention, is trained to predict the next token, and generates new tokens one at a time. GPT (generative pre-trained transformer)-style models are the main examples.
+**Question: What is a decoder-only transformer?**
+It uses only masked self-attention, is trained to predict the next token, and generates new tokens one at a time. GPT (generative pre-trained transformer)-style models are the main examples.
 
-**Q: Why can decoder-only models generate text?**
-A: Training shows a prefix and updates weights until a likely continuation is produced. Inference generates one token at a time, feeding each output back as context.
+**Question: Why can decoder-only models generate text?**
+Training shows a prefix and updates weights until a likely continuation is produced. Inference generates one token at a time, feeding each output back as context.
 
-**Q: Why is masking essential for generation?**
-A: Without it, the model would copy future tokens instead of learning to predict them. At generation time only the past exists.
+**Question: Why is masking essential for generation?**
+Without it, the model would copy future tokens instead of learning to predict them. At generation time only the past exists.
 
 ---
 
 ## Part 4 — Encoder-Decoder and Multi-Head
 
-**Q: What is encoder-decoder (cross) attention?**
-A: **Q comes from the decoder; K and V come from the encoder.** The decoder asks which encoder outputs are relevant to what it is generating now.
+**Question: What is encoder-decoder (cross) attention?**
+**Q comes from the decoder; K and V come from the encoder.** The decoder asks which encoder outputs are relevant to what it is generating now.
 
-**Q: Where do "encoder-only" / "decoder-only" names come from?**
-A: The original sequence-to-sequence transformer had an encoder (self-attention) and a decoder (masked self-attention) linked by cross-attention. Models keeping one half are named accordingly.
+**Question: Where do "encoder-only" / "decoder-only" names come from?**
+The original sequence-to-sequence transformer had an encoder (self-attention) and a decoder (masked self-attention) linked by cross-attention. Models keeping one half are named accordingly.
 
-**Q: What was the original transformer designed for?**
-A: Machine translation (e.g., English → Spanish). The encoder embeds the source in one pass; the decoder generates the target token by token while attending to the encoder.
+**Question: What was the original transformer designed for?**
+Machine translation (e.g., English → Spanish). The encoder embeds the source in one pass; the decoder generates the target token by token while attending to the encoder.
 
-**Q: Is encoder-decoder attention still used?**
-A: Yes — notably in **multimodal models**, where an image/audio encoder feeds context-aware embeddings into a text decoder for captions or audio responses.
+**Question: Is encoder-decoder attention still used?**
+Yes — notably in **multimodal models**, where an image/audio encoder feeds context-aware embeddings into a text decoder for captions or audio responses.
 
-**Q: How does the encoder/decoder each process data?**
-A: Encoder: full input once with self-attention. Decoder: output-so-far with masked self-attention, then cross-attention to the encoder; each output is fed back as the next input.
+**Question: How does the encoder/decoder each process data?**
+Encoder: full input once with self-attention. Decoder: output-so-far with masked self-attention, then cross-attention to the encoder; each output is fed back as the next input.
 
-**Q: What is multi-head attention?**
-A: Multiple attention heads run in parallel, each with its own `W_q`, `W_k`, `W_v`. Outputs are concatenated and passed through a linear projection. The original paper used 8 heads.
+**Question: What is multi-head attention?**
+Multiple attention heads run in parallel, each with its own `W_q`, `W_k`, `W_v`. Outputs are concatenated and passed through a linear projection. The original paper used 8 heads.
 
-**Q: Why multiple heads?**
-A: One attention pattern cannot capture all relationships. Heads can specialize (syntax, coreference, nearby context), giving a richer representation.
+**Question: Why multiple heads?**
+One attention pattern cannot capture all relationships. Heads can specialize (syntax, coreference, nearby context), giving a richer representation.
 
-**Q: How does multi-head attention return to the original width?**
-A: A full Transformer concatenates the heads and projects them back to `d_model` with `W_o`. `MultiHeadAttention` in this folder only concatenates, so `d_model=2` and `num_heads=2` returns 4 columns.
+**Question: How does multi-head attention return to the original width?**
+A full Transformer concatenates the heads and projects them back to `d_model` with `W_o`. `MultiHeadAttention` in this folder only concatenates, so `d_model=2` and `num_heads=2` returns 4 columns.
 
-**Q: How is multi-head attention coded?**
-A: `MultiHeadAttention` stores one `Attention` head per entry in an `nn.ModuleList`. `forward(encodings_for_q, encodings_for_k, encodings_for_v)` concatenates the head outputs with `torch.cat(..., dim=col_dim)`. This demo does not add an output `nn.Linear`.
+**Question: How is multi-head attention coded?**
+`MultiHeadAttention` stores one `Attention` head per entry in an `nn.ModuleList`. `forward(encodings_for_q, encodings_for_k, encodings_for_v)` concatenates the head outputs with `torch.cat(..., dim=col_dim)`. This demo does not add an output `nn.Linear`.
 
 ---
 
 ## Part 5 — PyTorch Implementation
 
-**Q: How is a self-attention module structured in PyTorch?**
-A: `SelfAttention(nn.Module)` takes `d_model=2`, `row_dim=0`, and `col_dim=1`. `__init__` creates `W_q`, `W_k`, and `W_v` as `nn.Linear(..., bias=False)`. `forward(token_encodings)` computes Q, K, and V (query, key value) and applies the equation.
+**Question: How is a self-attention module structured in PyTorch?**
+`SelfAttention(nn.Module)` takes `d_model=2`, `row_dim=0`, and `col_dim=1`. `__init__` creates `W_q`, `W_k`, and `W_v` as `nn.Linear(..., bias=False)`. `forward(token_encodings)` computes Q, K, and V (query, key value) and applies the equation.
 
-**Q: What is `d_model`?**
-A: Number of embedding values per token; sets weight-matrix size (d_model=2 → 2×2 matrices; 512+ typical). Only constraint: matrix math must be dimensionally valid.
+**Question: What is `d_model`?**
+Number of embedding values per token; sets weight-matrix size (d_model=2 → 2×2 matrices; 512+ typical). Only constraint: matrix math must be dimensionally valid.
 
-**Q: Why do the attention linear layers use `bias=False`?**
-A: The original Transformer adds no bias terms when computing attention.
+**Question: Why do the attention linear layers use `bias=False`?**
+The original Transformer adds no bias terms when computing attention.
 
-**Q: What does the attention `forward` method compute?**
-A: `q = W_q(token_encodings)`, and the same for `k` and `v`. `sims = torch.matmul(q, k.transpose(dim0=row_dim, dim1=col_dim))`. Divide by `k.size(col_dim)**0.5`, then `F.softmax(..., dim=col_dim)`, then `torch.matmul(attention_percents, v)`.
+**Question: What does the attention `forward` method compute?**
+`q = W_q(token_encodings)`, and the same for `k` and `v`. `sims = torch.matmul(q, k.transpose(dim0=row_dim, dim1=col_dim))`. Divide by `k.size(col_dim)**0.5`, then `F.softmax(..., dim=col_dim)`, then `torch.matmul(attention_percents, v)`.
 
 ```python
 class SelfAttention(nn.Module):
@@ -173,20 +173,20 @@ class SelfAttention(nn.Module):
         return torch.matmul(attention_percents, v)
 ```
 
-**Q: Why do PyTorch `nn.Linear` weights look transposed vs. the math?**
-A: PyTorch stores `nn.Linear` weights transposed relative to math notation; transpose `W_q.weight` to verify by hand.
+**Question: Why do PyTorch `nn.Linear` weights look transposed vs. the math?**
+PyTorch stores `nn.Linear` weights transposed relative to math notation; transpose `W_q.weight` to verify by hand.
 
-**Q: How do you verify an attention implementation?**
-A: Print the weight matrices, compute Q, K, and V (query, key value) manually (or call `W_q(x)`), and compare with the class output.
+**Question: How do you verify an attention implementation?**
+Print the weight matrices, compute Q, K, and V (query, key value) manually (or call `W_q(x)`), and compare with the class output.
 
-**Q: Why set a manual seed?**
-A: Weights are randomly initialized. The scripts call `torch.manual_seed(42)` so the printed matrices match across files.
+**Question: Why set a manual seed?**
+Weights are randomly initialized. The scripts call `torch.manual_seed(42)` so the printed matrices match across files.
 
-**Q: Does this attention class train the weights?**
-A: No — it implements only the attention math, not a full transformer. The tensors are set up so backpropagation could train them later.
+**Question: Does this attention class train the weights?**
+No — it implements only the attention math, not a full transformer. The tensors are set up so backpropagation could train them later.
 
-**Q: What changes for masked self-attention?**
-A: `MaskedSelfAttention.forward(token_encodings, mask=None)` uses the same Q/K/V path. When `mask` is set, `scaled_sims.masked_fill(mask=mask, value=-1e9)` runs before softmax.
+**Question: What changes for masked self-attention?**
+`MaskedSelfAttention.forward(token_encodings, mask=None)` uses the same Q/K/V path. When `mask` is set, `scaled_sims.masked_fill(mask=mask, value=-1e9)` runs before softmax.
 
 ```python
 class MaskedSelfAttention(nn.Module):
@@ -202,14 +202,14 @@ class MaskedSelfAttention(nn.Module):
         return torch.matmul(attention_percents, v)
 ```
 
-**Q: Can one class implement all three attention types?**
-A: The scripts use three classes. `SelfAttention.forward` takes `token_encodings`. `MaskedSelfAttention.forward` adds an optional `mask`. `Attention.forward` takes `encodings_for_q`, `encodings_for_k`, and `encodings_for_v`, plus an optional `mask`.
+**Question: Can one class implement all three attention types?**
+The scripts use three classes. `SelfAttention.forward` takes `token_encodings`. `MaskedSelfAttention.forward` adds an optional `mask`. `Attention.forward` takes `encodings_for_q`, `encodings_for_k`, and `encodings_for_v`, plus an optional `mask`.
 
-**Q: What happens with more heads?**
-A: `torch.cat` along `col_dim` adds `d_model` columns per head. `num_heads=1` stays width 2; `num_heads=2` returns width 4. The scripts reset `torch.manual_seed(42)` before the second run.
+**Question: What happens with more heads?**
+`torch.cat` along `col_dim` adds `d_model` columns per head. `num_heads=1` stays width 2; `num_heads=2` returns width 4. The scripts reset `torch.manual_seed(42)` before the second run.
 
-**Q: Why learn attention with a tiny embedding size?**
-A: So the matrix math can be checked by hand. The same code generalizes to typical sizes such as 512.
+**Question: Why learn attention with a tiny embedding size?**
+So the matrix math can be checked by hand. The same code generalizes to typical sizes such as 512.
 
 ---
 

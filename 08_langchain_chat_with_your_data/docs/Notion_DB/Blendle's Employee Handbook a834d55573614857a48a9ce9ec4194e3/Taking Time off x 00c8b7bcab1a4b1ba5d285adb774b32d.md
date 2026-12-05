@@ -9,7 +9,7 @@ We kick off with the practical side of things and then dig into the idea behind 
     - At Blendle, **HR doesn't keep track** of your holidays **and we don't 'pay out' at the end of the ride.** When in doubt; less than 4 weeks is **not** enough, you may take more than that, just check with your lead if you're in doubt if it's reasonable.
     - **You can request for time off through Nmbrs** [https://salarisbalie.nmbrs.nl/](https://salarisbalie.nmbrs.nl/).   See People Systems section.       This way we have a handy overview of who is ooo and when. This helps when planning around bigger projects and releases etc. The overview is visible Blendle wide, cross teams. Don't worry if you end up with a negative balance, we top it up again in January! We like you to have at least 20 days off in a year. More can happen and is allowed. Here you can find more info on working with [Nmbrs](People%20System%20-%20Salarisbalie%20-%20Requesting%20Time%20off%20d436131e7b6840db95f13330ad7d3999.md)
     - You agree on your time off with your team(lead)
-    - You put your time off in the agenda: add it to your own and all@ agenda.
+    - You put your time off in the agendadd it to your own and all@ agenda.
     
     **National Holidays**
     

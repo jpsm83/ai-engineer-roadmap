@@ -289,7 +289,7 @@ Those two scripts need no Lamini credentials. Run `01` only when the root
 - `RuntimeError: Missing or placeholder Lamini credentials`: the root `.env` is
   missing, empty, or still contains `none`. Set both values in
   `~/code/ai-engineer-roadmap/.env`.
-- `requests.exceptions.MissingSchema: Invalid URL 'none/v1/completions'`: the URL
+- `requests.exceptions.MissingSchemInvalid URL 'none/v1/completions'`: the URL
   in the root `.env` is the literal placeholder `none`. Set the real Lamini URL,
   usually `https://api.lamini.ai`.
 - `401` or authentication errors from Lamini: the URL or key in the root `.env`
