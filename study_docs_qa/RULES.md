@@ -65,8 +65,8 @@ These documents teach and remind. They are not a recap of what happened on scree
 Every content block is a question/answer pair:
 
 ```markdown
-**Q: Short, direct question?**
-A: Direct answer in one to three sentences.
+**Question: Short, direct question?**
+Direct answer in one to three sentences.
 ```
 
 - The whole question line is bold, including `Q:`.
@@ -104,14 +104,19 @@ A: Direct answer in one to three sentences.
 
 ## 6. Content Rules
 
-- Source only from the course; never invent or add outside material.
-- Paraphrase the course; do not copy transcript text verbatim.
+- The course is the source of the concepts, workflows, and terminology. Paraphrase it; do not copy transcript text verbatim.
+- Make the study file current. Replace a fact from the video when it is outdated or no longer relevant: a renamed command, a changed install step, a retired flag, an old price, a menu that moved, a model or plan limit that no longer holds.
+- Confirm the replacement on the web before writing it. Prefer the official docs for that tool or product.
+- Be honest and straightforward. State the current fact in plain language. Do not soften it, and do not invent a version, command, parameter, price, or caveat you cannot point to.
+- If a claim cannot be proved, leave it out. Do not fill the gap with a plausible step, a reconstructed demo, or a guess about what the video showed.
+- When the video and a current official source disagree, write the current fact. One short clause may name the older form from the lesson so a reader following the video is not stuck on it.
+- A web check corrects a fact the course taught. It does not add topics the course did not teach.
 - Cover every major concept in the course outline.
 - Define jargon at first use; assume basic Python but not deep learning.
 - Keep technical precision: e.g., masked positions use `-∞`, not `0`; scaling uses `√d_k`.
 - Use the course's terminology consistently.
 - If the course is week-based, use `Week`; otherwise use `Part`.
-- No external links except the official course reference in the closing note.
+- No external links except the official course reference in the closing note. Web research stays out of the document.
 
 ## 7. Conventions
 
@@ -147,7 +152,7 @@ A: Direct answer in one to three sentences.
 - [ ] One H1 in the form `# Course Title — Q&A`, or `# Course Title — Section — Q&A` for a split course.
 - [ ] Intro and bold syllabus-flow line present.
 - [ ] Structure mirrors the official course outline; headings name concepts, not demos.
-- [ ] Every item uses the `**Q: …**` / `A: …` format.
+- [ ] Every item uses the `**Question: …**` / `…` format.
 - [ ] Questions are lookup questions a learner would search for.
 - [ ] Answers are 1–3 sentences, start with the answer, and resolve the question unambiguously.
 - [ ] No lecture recap: no lab walkthroughs, running demos, character names, or instructor anecdotes.
@@ -156,7 +161,9 @@ A: Direct answer in one to three sentences.
 - [ ] Quick Reference table present, two columns, generic meanings.
 - [ ] Formulas section included when the course is math/code-heavy.
 - [ ] Closing note present.
-- [ ] No facts lost versus source notes.
+- [ ] Course concepts are kept. A fact from the video is replaced only when it is outdated or no longer relevant.
+- [ ] Every replacement was checked against a current official source. Nothing unproved was added.
+- [ ] The web check did not add topics the course did not teach.
 - [ ] Word count within target.
 - [ ] No emojis, filler, or double blank lines.
 
@@ -178,11 +185,11 @@ Fast-reference notes for INSTRUCTOR's *COURSE TITLE* (PUBLISHER).
 
 ### SUBTOPIC
 
-**Q: What is the concept?**
-A: Direct definition, then the how-to or caveat.
+**Question: What is the concept?**
+Direct definition, then the how-to or caveat.
 
-**Q: How do you apply it?**
-A: Method with `inline code` and a **key term**. A short generic illustration is fine; do not retell a lab.
+**Question: How do you apply it?**
+Method with `inline code` and a **key term**. A short generic illustration is fine; do not retell a lab.
 
 ---
 
@@ -190,8 +197,8 @@ A: Method with `inline code` and a **key term**. A short generic illustration is
 
 ### SUBTOPIC
 
-**Q: When should you use this?**
-A: Direct answer.
+**Question: When should you use this?**
+Direct answer.
 
 ---
 

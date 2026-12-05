@@ -24,7 +24,7 @@ llm_model = "gpt-5-nano"
 
 # @tool wraps the function as a LangChain tool.
 # The docstring becomes the description the model uses to decide when to call it.
-# No args_schema: LangChain infers one string argument, query, from the signature.
+# No args_schemLangChain infers one string argument, query, from the signature.
 # The body always returns "42f". The print would show name, description, and args.
 @tool
 def search(query: str) -> str:
@@ -108,7 +108,7 @@ def get_current_temperature(latitude: float, longitude: float) -> dict:
 # invoke runs the tool with a dict of arguments. Tools are not called like normal functions.
 # print(get_current_temperature.invoke({"latitude": 13, "longitude": 14}))
 
-# No args_schema: LangChain infers one string argument, query, from the signature.
+# No args_schemLangChain infers one string argument, query, from the signature.
 # The docstring is the description the model sees: search Wikipedia and return summaries.
 @tool
 def search_wikipedia(query: str) -> str:
