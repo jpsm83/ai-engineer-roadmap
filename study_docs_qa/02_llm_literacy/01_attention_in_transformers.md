@@ -1,5 +1,8 @@
 # Attention in Transformers: Concepts and Code in PyTorch — Q&A
 
+Fast-reference notes for Josh Starmer's *Attention in Transformers: Concepts and Code in PyTorch* (DeepLearning.AI).
+**Foundations → self-attention → masked self-attention → encoder-decoder and multi-head → PyTorch.**
+
 ---
 
 ## Part 1 — Foundations
@@ -19,7 +22,7 @@ The architecture from *"Attention Is All You Need"* (Vaswani et al., Google Brai
 Mid-2010s machine translation needed alignment across differing word orders/lengths. Bengio's (Montreal) and Manning's (Stanford) groups independently built encoder-decoder attention: the encoder produced one vector per word; the decoder weighted the relevant input vectors at each output step. The 2017 paper generalized this.
 
 **Question: How do BERT (bidirectional encoder representations from transformers) and GPT (generative pre-trained transformer) relate?**
-BERT (bidirectional encoder representations from transformers) uses the **encoder** (basis of embedding models for RAG/recommenders). GPT (generative pre-trained transformer) uses the **decoder** (basis of ChatGPT (generative pre-trained transformer) and most modern LLMs). The original used 6 attention layers; Llama 3.2-405B uses 126 — same architecture.
+BERT uses the **encoder** (the basis of embedding models). GPT uses the **decoder** (the basis of most generative LLMs). The 2017 model stacked 6 of the same attention block; later models change the depth.
 
 ### Embeddings and Position
 
@@ -92,7 +95,7 @@ Zeroing a score before softmax still leaves it with probability after normalizat
 Lower-triangular: token 1 attends only to itself; token 2 to the first two; token 3 to all three, and so on.
 
 **Question: How is the mask built in PyTorch?**
-`mask = torch.tril(torch.ones(3, 3)); mask = mask == 0` marks the upper triangle `True`. `scaled_sims.masked_fill(mask=mask, value=-1e9)` runs before softmax. `True` means hide that score. The scripts use `-1e9` rather than `-inf`.
+Build a lower-triangular mask with `torch.tril`, mark the hidden upper triangle, and `masked_fill` those scores with a large negative value such as `-1e9` (or `-inf`) before softmax. `True` means hide that score.
 
 **Question: What is an encoder-only transformer?**
 It uses only self-attention and produces context-aware embeddings for clustering, search, and classification. BERT (bidirectional encoder representations from transformers) is the main example.
@@ -132,10 +135,10 @@ Multiple attention heads run in parallel, each with its own `W_q`, `W_k`, `W_v`.
 One attention pattern cannot capture all relationships. Heads can specialize (syntax, coreference, nearby context), giving a richer representation.
 
 **Question: How does multi-head attention return to the original width?**
-A full Transformer concatenates the heads and projects them back to `d_model` with `W_o`. `MultiHeadAttention` in this folder only concatenates, so `d_model=2` and `num_heads=2` returns 4 columns.
+A full Transformer concatenates the heads and projects them back to `d_model` with `W_o`. Concatenation alone widens the vector with each head.
 
 **Question: How is multi-head attention coded?**
-`MultiHeadAttention` stores one `Attention` head per entry in an `nn.ModuleList`. `forward(encodings_for_q, encodings_for_k, encodings_for_v)` concatenates the head outputs with `torch.cat(..., dim=col_dim)`. This demo does not add an output `nn.Linear`.
+Run one attention module per head in an `nn.ModuleList`, concatenate with `torch.cat` on the feature dimension, then apply the output `nn.Linear` (`W_o`). Skipping that linear layer leaves the width equal to `num_heads * d_model`.
 
 ---
 
@@ -180,7 +183,7 @@ PyTorch stores `nn.Linear` weights transposed relative to math notation; transpo
 Print the weight matrices, compute Q, K, and V (query, key value) manually (or call `W_q(x)`), and compare with the class output.
 
 **Question: Why set a manual seed?**
-Weights are randomly initialized. The scripts call `torch.manual_seed(42)` so the printed matrices match across files.
+Weights are randomly initialized. Call `torch.manual_seed` when you need the same matrices on a later run.
 
 **Question: Does this attention class train the weights?**
 No — it implements only the attention math, not a full transformer. The tensors are set up so backpropagation could train them later.
@@ -203,10 +206,7 @@ class MaskedSelfAttention(nn.Module):
 ```
 
 **Question: Can one class implement all three attention types?**
-The scripts use three classes. `SelfAttention.forward` takes `token_encodings`. `MaskedSelfAttention.forward` adds an optional `mask`. `Attention.forward` takes `encodings_for_q`, `encodings_for_k`, and `encodings_for_v`, plus an optional `mask`.
-
-**Question: What happens with more heads?**
-`torch.cat` along `col_dim` adds `d_model` columns per head. `num_heads=1` stays width 2; `num_heads=2` returns width 4. The scripts reset `torch.manual_seed(42)` before the second run.
+Yes. Self-attention takes one sequence for Q, K, and V; masked self-attention adds a mask before softmax; cross-attention takes Q from one sequence and K and V from another.
 
 **Question: Why learn attention with a tiny embedding size?**
 So the matrix math can be checked by hand. The same code generalizes to typical sizes such as 512.
@@ -238,7 +238,7 @@ So the matrix math can be checked by hand. The same code generalizes to typical 
 | `nn.Linear` | Holds weights and performs the matrix math |
 | `bias=False` | No bias, as in the original paper |
 | `torch.tril` / `masked_fill` | Build the causal mask / set masked scores to `-1e9` |
-| `torch.matmul` | Matrix multiply used by the scripts; `k.transpose(dim0=row_dim, dim1=col_dim)` |
+| `torch.matmul` | Matrix multiply for the attention products; transpose K first |
 
 ---
 
@@ -250,3 +250,5 @@ So the matrix math can be checked by hand. The same code generalizes to typical 
 - **Multi-head:** `Concat(head₁ … headₕ) · W_o`
 
 ---
+
+*Study aid. The course supplies the outline. Commands, APIs, and practices in this file match current official documentation.*

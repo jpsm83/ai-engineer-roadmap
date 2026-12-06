@@ -51,23 +51,23 @@ Use keyword alone for a catalog of codes. Use semantic alone for a small, clean 
 **Question: How would you improve retrieval accuracy using reranking?**
 Retrieve a wide candidate set cheaply, then spend a slower model on a short list.
 
-Take the top 30 to 50 chunks from hybrid search. A **cross-encoder reranker** scores each pair `(question, chunk)` together, instead of comparing two independent embeddings. Keep the top 4 to 8 for the prompt. The first stage is there for recall. The reranker is there to put the passage that actually answers at the top, and to drop near-misses that would waste the context window.
+Take a wide candidate set from hybrid search. A **cross-encoder reranker** scores each pair `(question, chunk)` together, instead of comparing two independent embeddings. Keep a short list for the prompt. The first stage is there for recall. The reranker is there to put the passage that actually answers at the top, and to drop near-misses that would waste the context window.
 
 What it costs: one score per candidate, so latency and money grow with the list you send. Cap that list. Measure context recall and context precision on a labeled set before and after. If recall did not rise, the right passage was never in the candidates, and a reranker cannot invent it. Fix chunking or the first-stage query. If recall held and the answer got better, the reranker earned its place.
 
 ### LangChain and LangGraph
 
 **Question: What is the difference between LangChain and LangGraph, and when would you use each?**
-**LangChain** is a toolkit for a pipeline: prompt templates, retrievers, output parsers, and runnables you compose in a line. A RAG request that always retrieves and then generates fits that shape. You can branch, but the happy path is still a chain.
+**LangChain** is the agent framework. `create_agent` composes a model, tools, a prompt, and middleware. A RAG request that always retrieves and then generates is a retrieval tool and a prompt. The older name for that straight composition is a chain.
 
-**LangGraph** is a stateful graph. Nodes read and write a shared state. Edges can loop, stop, or send the run to a human. The graph checkpoints, so a failed or paused run resumes. Use it when the next step depends on a tool result: an agent that searches, notices a missing fact, searches again, and only then answers, or a workflow that must wait for approval before it writes.
+**LangGraph** is the low-level runtime those agents run on. You write the graph when the next step depends on state: nodes share a state, edges can loop, stop, or pause for a person, and a checkpoint resumes a failed run. Use it for an agent that searches, notices a missing fact, searches again, and only then answers, or for a workflow that must wait for approval before it writes.
 
-Use LangChain pieces inside graph nodes when you want the retriever and the prompt. Use a chain when you can draw the request without a cycle. A graph for a straight line adds a checkpoint store and a state schema you then have to operate.
+Use LangChain’s model and tool integrations inside graph nodes when you need them. Use `create_agent` when the request is one tool loop. A hand-written graph for a straight line adds a checkpoint store and a state schema you then have to operate.
 
 ```mermaid
 flowchart TD
-  subgraph chain [LangChain]
-    C1[Retrieve] --> C2[Prompt] --> C3[Model]
+  subgraph chain [LangChain create_agent]
+    C1[Retrieval tool] --> C2[Model loop]
   end
   subgraph graph [LangGraph]
     G1[Plan] --> G2{Enough evidence?}
@@ -80,11 +80,11 @@ flowchart TD
 ### RAGAS
 
 **Question: How would you evaluate LLM responses using RAGAS?**
-**RAGAS** scores a RAG run on separate failure modes, so a bad answer tells you whether retrieval or generation broke. The core scores run from 0 to 1.
+**RAGAS** scores a RAG run on separate failure modes, so a bad answer tells you whether retrieval or generation broke. Faithfulness, context precision, and context recall run from 0 to 1. Answer relevancy is a mean cosine, so it usually sits in that range and is not guaranteed to.
 
 - **Faithfulness.** Split the answer into claims. The score is the fraction of those claims that the retrieved context supports. A date the passage does not contain lowers it. This catches a model that contradicted its sources. It does not know whether the sources themselves are true.
 - **Answer relevancy.** Generate a few questions from the answer and average their cosine similarity with the user’s question. The score punishes an answer that is off-topic, incomplete, or padded. It does not check facts.
-- **Context precision.** How many of the retrieved chunks are useful, with useful chunks rewarded for sitting near the top. A relevant chunk buried under junk scores worse than the same chunk at rank 1.
+- **Context precision.** How many of the retrieved chunks are useful, with useful chunks rewarded for sitting near the top. A relevant chunk buried under junk scores worse than the same chunk at rank 1. The reference-based metric compares chunks to a ground-truth answer. Without a reference, **context utilization** compares them to the generated response.
 - **Context recall.** The fraction of claims in a reference answer that the retrieved context supports. This one needs a ground-truth answer. Low recall means the index never handed the model the evidence.
 
 Read them as a pair. High recall and low faithfulness: the passage was there and the model ignored it. Low recall and high faithfulness: the model stuck to a context that was missing the fact. Add exact checks for format, citations, and abstention. RAGAS is an LLM judge, so calibrate it on a sample humans have labeled before you block a release on it.
@@ -107,7 +107,7 @@ Defend in layers. Keep secrets and other tenants’ data out of the prompt. The 
 **Question: How do you implement document chunking with a configurable chunk size and overlap?**
 Split on structure first, then apply a window. A fixed cut through the middle of a table or a heading is a retrieval bug.
 
-Walk paragraphs, sections, or pages. Merge small blocks until the chunk is near the target size, and start the next chunk a few tokens back so a sentence on the boundary appears in both. Size and overlap are arguments, and overlap must be smaller than size or the window never advances. Count tokens with the same tokenizer the embedding model uses. A character budget and a token budget are different lengths.
+Walk paragraphs, sections, or pages. Merge small blocks until the chunk is near the target size, and start the next chunk a few tokens back so a sentence on the boundary appears in both. Size and overlap are arguments, and overlap must be smaller than size or the window never advances. Count tokens with the same tokenizer the embedding model uses. The skeleton below windows characters so the step arithmetic is visible. A character budget and a token budget are different lengths.
 
 ```python
 def chunk_text(text: str, size: int, overlap: int) -> list[str]:
@@ -174,16 +174,16 @@ Use `async` and an async HTTP client for search and the model, with a timeout. V
 **Question: What is asynchronous programming in Python, and how does it differ from concurrency?**
 **Async** is a way to write concurrent I/O. A coroutine hits `await` on a network call and yields the thread. The event loop runs another coroutine until that call finishes. One thread can have many LLM and search requests in flight, which is what a FastAPI worker should do.
 
-**Concurrency** means tasks overlap in time. Async is one way. Threads are another. Processes are how you get **parallelism**, more than one core actually computing. The GIL means CPU-bound Python does not speed up on threads. Awaiting a model call does, because the wait is I/O and releases the loop.
+**Concurrency** means tasks overlap in time. Async is one way. Threads are another. Processes are how you get **parallelism**, more than one core actually computing. On the default CPython build the GIL lets only one thread run Python bytecode at a time, so threads do not speed a CPU-bound loop. A free-threaded build is officially supported and optional. It is not the default. Check `sys._is_gil_enabled()`. Awaiting a model call frees the event loop so other requests run during the wait. It does not make the model faster.
 
-Use `async def` endpoints and `httpx.AsyncClient`. Use `asyncio.gather` for a keyword search and a vector search that do not depend on each other. Use a semaphore so you stay under the provider’s rate limit. Keep `time.sleep`, `requests`, and a heavy PDF parse out of the event loop. A blocking call stalls every request on that worker. Run CPU work in a process pool. Async does not make the model faster. It keeps the process busy while the model is thinking.
+Use `async def` endpoints and `httpx.AsyncClient`. Use `asyncio.gather` for a keyword search and a vector search that do not depend on each other. Use a semaphore so you stay under the provider’s rate limit. Keep `time.sleep`, `requests`, and a heavy PDF parse out of the event loop. A blocking call stalls every request on that worker. Run CPU work in a process pool. The loop stays busy while the model is thinking.
 
 ### Authentication and RBAC
 
 **Question: How would you implement authentication and role-based access control?**
 Authenticate the caller, then authorize the action, then authorize the documents. Those are three checks.
 
-In an enterprise deployment the identity provider is Entra ID. The API expects a bearer JWT. Verify the signature against the published JWKS, and check issuer, audience, and expiry. Read roles or group ids from the claims. A FastAPI dependency returns the user or a 401. A second dependency requires a role such as `assistant.user` and returns 403 when it is missing.
+In an enterprise deployment the identity provider is Entra ID. The API expects a bearer JWT. Verify the signature against the published JWKS, and check issuer, audience, and expiry. Read roles or group ids from the claims. A FastAPI dependency returns the user or a 401 when the bearer is missing. Before 0.122.0 that error was 403. A second dependency requires a role such as `assistant.user` and returns 403 when the role is missing.
 
 ```python
 from fastapi import Depends, HTTPException
@@ -231,16 +231,16 @@ flowchart LR
 **Question: How would you integrate Azure OpenAI, Azure AI Search, and cloud storage?**
 Each service does one job, and managed identity is how they talk.
 
-**Blob storage** holds the original files. An upload lands there and nowhere else. **Azure AI Search** holds the chunks: text, vector, and metadata, including the permission groups. An indexer can pull from the blob container, or your ingest job can push chunks after it parses them. Embeddings come from an **Azure OpenAI** embeddings deployment. The chat answer comes from a second deployment, a chat model. The API calls Search, then calls the chat deployment with the passages.
+**Blob storage** holds the original files. An upload lands there and nowhere else. **Foundry IQ**, the current name of Azure AI Search, holds the chunks: text, vector, and metadata, including the permission groups. An indexer can pull from the blob container, or your ingest job can push chunks after it parses them. Embeddings come from an **Azure OpenAI** embeddings deployment. The chat answer comes from a second deployment, a chat model. The API calls the search service, then calls the chat deployment with the passages.
 
-Lock it down. Private endpoints for all three. The API’s managed identity gets Storage Blob Data Reader, Search Index Data Reader, and the OpenAI user role. No account keys in the image. Put the index in the same region as the model. Turn off public network access. When a blob changes, the indexer or the push job updates only that document’s chunks and deletes chunks whose source was removed. Pass the group filter on every Search request. Map the OpenAI content filter and your own abstention rule so a blocked completion becomes a clean API error, not a partial secret in the response.
+Lock it down. Private endpoints for all three. The query API’s managed identity gets Search Index Data Reader on the search service and Cognitive Services OpenAI User on the model resource. The ingest identity gets Storage Blob Data Reader and Search Index Data Contributor. Data-plane search roles apply only after role-based access is enabled. Key authentication is the default. No account keys in the image. Put the index in the same region as the model. Turn off public network access. When a blob changes, the indexer or the push job updates only that document’s chunks and deletes chunks whose source was removed. Pass the group filter on every search request. A completion with `finish_reason` of `content_filter` becomes a clean API error, not a partial secret in the response.
 
 ### Cost and quality
 
 **Question: How would you reduce LLM costs while maintaining response quality?**
 Cut calls and cut tokens. Hold quality with a golden set, sliced by task, and refuse a saving that drops a slice you care about.
 
-Cache answers for repeated questions. The cache key includes tenant, permission scope, prompt version, and the document versions cited, so one user cannot receive another user’s answer and a stale policy cannot survive an update. Send the reranker’s top chunks, not the first-stage list. A shorter context is usually the largest token cut. Cap `max_tokens`. Route easy questions to a small deployment and escalate when retrieval is weak or a check rejects the draft. Cache the shared system prefix when the deployment supports it, so you stop paying full price to reread the same instructions. Batch embedding calls on ingest. Throttle retries. A retry storm is a cost incident.
+Cache answers for repeated questions. The cache key includes tenant, permission scope, prompt version, and the document versions cited, so one user cannot receive another user’s answer and a stale policy cannot survive an update. Send the reranker’s top chunks, not the first-stage list. A shorter context is usually the largest token cut. Cap `max_completion_tokens`. The older parameter is `max_tokens`, and o-series models reject it. Azure OpenAI reasoning models also reject `temperature`. Route easy questions to a small deployment and escalate when retrieval is weak or a check rejects the draft. Cache the shared system prefix when the deployment supports it, so you stop paying full price to reread the same instructions. Batch embedding calls on ingest. Throttle retries. A retry storm is a cost incident.
 
 Track cost per successful answer, not cost per token. After each change, run the same labeled set and compare faithfulness, answer relevancy, and the abstention rate. A cheaper model that answers everything and abstains never is not a saving.
 
@@ -258,10 +258,10 @@ Track cost per successful answer, not cost per token. After each change, run the
 | Cross-encoder | Scores a question and a chunk together. Used to rerank a short list. |
 | Faithfulness | Fraction of answer claims the retrieved context supports. |
 | Answer relevancy | Mean cosine between the question and questions generated from the answer. |
-| Context precision | Retrieved chunks that are useful, rewarded for ranking near the top. |
+| Context precision | Useful retrieved chunks, rewarded for ranking near the top. The reference-based score needs a ground-truth answer. |
 | Context recall | Fraction of reference-answer claims present in the retrieved context. |
-| LangChain | Composable pipeline for a linear flow such as retrieve-then-generate. |
-| LangGraph | Stateful graph with loops, checkpoints, and pauses for approval. |
+| LangChain | Agent framework. `create_agent` takes a model, tools, a prompt, and middleware. |
+| LangGraph | Low-level runtime under LangChain agents. Shared state, loops, checkpoints, and pauses. |
 | Chunk overlap | Tokens repeated at the edge of the next chunk so a cut sentence survives. |
 | Async | Coroutines yield the thread at `await` so one worker can hold many I/O calls. |
 | RBAC | A role on the token decides which API actions the caller may perform. |

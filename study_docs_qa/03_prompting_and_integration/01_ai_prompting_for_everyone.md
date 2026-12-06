@@ -77,7 +77,7 @@ When the next question is unrelated. Leftover history distracts the model. Give 
 With your permission it can find and read files in a folder on its own. Chat sees only what you uploaded in advance. Choosing the next file or action is the same agentic loop as deep research.
 
 **Question: What is the safe desktop workflow?**
-State the task, let the model propose a plan, review it, then allow execution. Limit access to the relevant folder and read each permission prompt. Deletes may skip the recycle bin, and edits may have no history.
+State the task, let the model propose a plan, review it, then allow execution. Limit access to the relevant folder and read each permission prompt.
 
 ### Reasoning
 
@@ -136,7 +136,7 @@ Text is produced token by token and can be stopped early. A **diffusion model** 
 ### Apps and data
 
 **Question: Can a non-coder build an app from a prompt?**
-At a basic level, yes, if you specify the **goal**, the **inputs**, and the **outputs** and start with one well-defined task. A simple single-player tool is easier than a multiplayer app or one that needs live AI feedback. It is still real work, and it is far easier than it was a year ago.
+At a basic level, yes, if you specify the **goal**, the **inputs**, and the **outputs** and start with one well-defined task. A simple single-player tool is easier than a multiplayer app or one that needs live AI feedback. It is still real work.
 
 **Question: How does AI analyze a spreadsheet?**
 Upload the file and ask. A **code-execution** tool lets the model write and run a program for averages, plots, and filters, which is more trustworthy than mental arithmetic, but you still check the figures because the model can **hallucinate** a result or misread a column. Use that tool when the task is a calculation or a chart.
@@ -170,4 +170,4 @@ Upload the file and ask. A **code-execution** tool lets the model write and run 
 
 ---
 
-*Study aid; for authoritative content, refer to the official DeepLearning.AI course.*
+*Study aid. The course supplies the outline. Commands, APIs, and practices in this file match current official documentation.*
