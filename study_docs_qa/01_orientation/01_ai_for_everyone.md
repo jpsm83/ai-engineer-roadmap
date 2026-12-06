@@ -1,6 +1,11 @@
 # AI for Everyone — Q&A
 
-### Machine Learning
+Fast-reference notes for Andrew Ng's *AI for Everyone* (DeepLearning.AI).
+**Machine learning → data science → workflows → teams and strategy → benefits and risks.**
+
+---
+
+## Machine Learning
 
 **Question: What is machine learning?**
 A computer learns from data (examples) to perform a task instead of being programmed with explicit rules. Given labeled input → output examples, it learns to produce the right output for new inputs.
@@ -29,7 +34,9 @@ Collect labeled A and B, train a model that learns the mapping, then use it to p
 **Question: What is narrow AI vs. AGI?**
 **Narrow AI** (all AI today) does one task well. **Artificial general intelligence (AGI)** would match humans across many tasks and does not exist yet; media often overhype AI as AGI.
 
-### Data science
+---
+
+## Data science
 
 **Question: What is data science?**
 Extracting actionable insights from data to inform decisions. ML outputs predictions; data science outputs insights and recommendations for humans.
@@ -43,7 +50,9 @@ ML learns an A → B mapping to predict or automate. Data science analyzes data 
 **Question: Why is data science valuable?**
 It turns raw data into decisions — improving products, targeting, operations, and strategy.
 
-### Terminology and myths
+---
+
+## Terminology and myths
 
 **Question: What are common myths about AI?**
 That AI will soon replace all jobs, that it is a magic box that does anything, and that AI equals AGI. In reality AI is powerful but narrow, and its impact depends on thoughtful application.
@@ -54,7 +63,9 @@ Tasks that need deep common sense, general reasoning across domains, creativity 
 **Question: How do you tell whether AI can do a task?**
 Check whether it can be framed as an input → output mapping and whether enough data exists. Rule of thumb: if a typical person can do it with a second of thought, AI can probably do it — given data.
 
-### ML project workflow
+---
+
+## ML project workflow
 
 **Question: What is the typical ML project workflow?**
 (1) Collect data, (2) build and train a model, (3) deploy it, (4) monitor and maintain. The steps repeat as you improve the system.
@@ -74,7 +85,9 @@ A model creates value only when it runs in production for real users. Deployment
 **Question: Why monitor a deployed model?**
 Real-world data changes (**data drift**), so performance can degrade. Systems need monitoring, retraining, and updates.
 
-### Data science projects
+---
+
+## Data science projects
 
 **Question: What is the typical data science project workflow?**
 (1) Collect data, (2) analyze and explore, (3) iterate on analyses or models, (4) present findings and recommendations, (5) take action.
@@ -82,7 +95,9 @@ Real-world data changes (**data drift**), so performance can degrade. Systems ne
 **Question: What makes a data science project successful?**
 A clear business question, good data, sound analysis, clear communication, and follow-through that turns insights into action.
 
-### Teams and tools
+---
+
+## Teams and tools
 
 **Question: What roles does an AI team need?**
 ML engineers (models), data scientists (analysis and insight), data engineers (pipelines and infrastructure), software engineers (integration and deployment), and product or project managers (goals and coordination).
@@ -99,7 +114,9 @@ The task is a clear input → output mapping, enough labeled data exists or can 
 **Question: What should you check before starting a project?**
 Define the business goal and success metric, confirm data availability and quality, estimate effort and cost, check technical feasibility, and plan evaluation and deployment.
 
-### Strategy and case selection
+---
+
+## Strategy and case selection
 
 **Question: How should a company choose AI projects?**
 Look for high-value, feasible use cases with available data and clear success metrics. Start with pilots, measure results, and scale what works.
@@ -122,7 +139,9 @@ Digital transformation modernizes processes and data infrastructure; AI transfor
 **Question: Why is data infrastructure critical?**
 AI needs accessible, high-quality, well-organized data. Inconsistent or siloed data is one of the biggest barriers.
 
-### Roles and decision-making
+---
+
+## Roles and decision-making
 
 **Question: How does AI change the work of leaders, managers, and engineers?**
 Leaders set strategy and prioritize; managers identify use cases, define metrics, and run projects; engineers build and deploy. Everyone benefits from AI literacy.
@@ -139,7 +158,9 @@ People must trust and adopt the systems. Training, communication, and involving 
 **Question: How should a company grow its AI team?**
 Start with a small team or vendor support for pilots, build internal capability through training and hiring, then scale as AI becomes core to the business.
 
-### Benefits and risks
+---
+
+## Benefits and risks
 
 **Question: What are AI's main benefits?**
 Productivity, better healthcare and science, safer transportation, more personalized education, and new economic opportunities.
@@ -205,3 +226,5 @@ Establish governance, test for bias and safety, ensure transparency and human ov
 | Responsible AI | Fair, safe, transparent, accountable AI |
 
 ---
+
+*Study aid. The course supplies the outline. Commands, APIs, and practices in this file match current official documentation.*
