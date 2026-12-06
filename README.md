@@ -249,8 +249,8 @@ Whiteboard "what happens between sending a prompt and receiving a token," includ
 
 **3.3 AI-assisted engineering workflows**
 - [x] ✅ `Claude Code: A Highly Agentic Coding Assistant` (Anthropic) — 2h
-- [ ] ✅ `Spec-Driven Development with Coding Agents` (JetBrains) — 1h16m
-- [ ] ✅ `AI Coding Workflows: From Cloud to Local` (JetBrains) — 1h32m
+- [x] ✅ `Spec-Driven Development with Coding Agents` (JetBrains) — 1h16m
+- [x] ✅ `AI Coding Workflows: From Cloud to Local` (JetBrains) — 1h32m
 - [ ] ✅ `AI Code Review` (Qodo) — 1h4m
 
 ### 📚 Resource Hub (Phase 3)
