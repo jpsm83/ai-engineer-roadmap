@@ -14,13 +14,13 @@ Questions are the public list from Akhila G’s carousel (100 questions, 17 sect
 **Question: A customer's LLM app got too slow. What five changes cut latency, and what does each cost?**
 Split the wait into **time to first token** (prefill) and **time per output token** (decode), then change the stage that dominates.
 
-1. **Cap the output.** Lower `max_tokens` and add stop sequences. Cost: answers get cut off.
+1. **Cap the output.** Set `max_output_tokens` on the OpenAI Responses API, or `max_tokens` on the Anthropic Messages API. Stop sequences are `stop_sequences` on Anthropic and `stop` on OpenAI Chat Completions. The Responses API does not accept `stop`. On Chat Completions the older name `max_tokens` is now `max_completion_tokens`. Cost: answers get cut off.
 2. **Cascade models.** A small model answers the easy calls; a large model takes the rest. Cost: the router can send a hard question to the cheap model.
 3. **Cache the prefix.** Reuse the KV cache for a stable system prompt and shared documents. Cost: nothing when every request is unique, and you must invalidate when the prompt changes.
 4. **Cache whole answers.** A semantic cache returns a stored answer for a near-duplicate question, keyed by tenant and document version. Cost: a stale answer if the source moved and the key did not.
 5. **Stream tokens.** The user sees text sooner. Total generation time stays the same.
 
-If prefill dominates, shorten the prompt and the retrieved context before you buy GPUs. Speculative decoding and continuous batching raise throughput. They help a saturated server more than a single cold request.
+If prefill dominates, shorten the prompt and the retrieved context before you buy GPUs. Continuous batching raises throughput when many requests share the GPU, and it does little for a single cold request. Speculative decoding cuts inter-token latency when decode is memory-bound, which is the low-QPS case. The extra draft work can hurt once the server is compute-bound.
 
 **Question: The customer won't send PII to an external LLM API. What architectures do you propose?**
 Keep the sensitive text inside the customer’s network, and send the model only what the policy allows.
@@ -68,7 +68,7 @@ Hold quality with the golden set, sliced. A cheaper model that fails the slice t
 **Question: When can you rely on LLM-as-judge, and how do you calibrate it against humans?**
 Use an **LLM judge** to rank or label answers when humans have agreed with it on a sample from the same task, and when the rubric is specific. “Which answer follows the policy and cites a source?” can be judged. “Which answer is wise?” cannot.
 
-Calibrate on a double-labeled set. Humans label a few hundred items, including the cases you care about: ties, refusals, and the customer’s edge cases. Report agreement (Cohen’s kappa or a plain percent, plus the confusion matrix). If the judge is harsher than humans on one slice, correct that slice or stop using the judge there. Keep a standing human audit, because a judge drifts when you change its model or its rubric. Do not let the same model family grade its own prompt with no human anchor. Prefer pairwise preference over a 1–5 score. Scores drift. Pairwise choices are easier to agree on.
+Calibrate on a double-labeled set. Humans label a sample that includes the cases you care about: ties, refusals, and the customer’s edge cases. Report agreement (Cohen’s kappa or a plain percent, plus the confusion matrix). If the judge is harsher than humans on one slice, correct that slice or stop using the judge there. Keep a standing human audit, because a judge drifts when you change its model or its rubric. Do not let the same model family grade its own prompt with no human anchor. Prefer pairwise preference over a 1–5 score. Scores drift. Pairwise choices are easier to agree on.
 
 **Question: Design healthcare doc-QA that says "I don't know" instead of fabricating.**
 Make “I don’t know” a successful output with its own tests.
@@ -98,7 +98,7 @@ flowchart LR
 **Question: The RAG POC works on 50 docs. Evolve it to 5M docs, 2K QPS, 99.9% SLA.**
 The proof of concept searched a toy index in one process. Production separates ingest, index, retrieval, and generation, and gives each one a capacity number.
 
-**Ingest.** Chunk, embed, and upsert asynchronously. A document change re-embeds that document, not the corpus. Keep a queue and a dead-letter path. **Index.** Shard the vector and keyword indexes. Replicate for reads. Pre-filter by tenant and permission inside the query so you never rank another tenant’s chunks. **Serve.** At 2,000 queries per second the generator is the bottleneck, not the index. Cache repeated questions, bound `top_k`, and size the model pool for the peak, not the demo. **99.9%** is about 43 minutes of downtime a month, so you need health checks, a second availability zone, and a fallback that abstains or serves a cached answer when generation is down.
+**Ingest.** Chunk, embed, and upsert asynchronously. A document change re-embeds that document, not the corpus. Keep a queue and a dead-letter path. **Index.** Shard the vector and keyword indexes. Replicate for reads. Pre-filter by tenant and permission inside the query so you never rank another tenant’s chunks. **Serve.** At 2,000 queries per second the generator is the bottleneck, not the index. Cache repeated questions, bound `top_k`, and size the model pool for the peak, not the demo. **99.9%** allows 43.2 minutes of downtime in a 30-day month, so you need health checks, a second availability zone, and a fallback that abstains or serves a cached answer when generation is down.
 
 Load-test the real query mix. A demo over 50 docs hides hot shards, huge chunks, and permission filters that discard the entire candidate list.
 
@@ -127,9 +127,9 @@ flowchart TD
 **Question: Design hybrid retrieval with BM25, vector search, and a reranker.**
 Each stage repairs a different failure.
 
-**BM25** matches exact tokens: SKUs, error codes, names, rare words. **Vector search** matches paraphrases and misses the exact string. Retrieve a candidate list from both. Fuse them with **reciprocal rank fusion**: a document’s score is the sum of `1 / (k + rank)` across the lists that contain it. Then run a **cross-encoder reranker** on the top few dozen, not on the whole corpus. The reranker sees the query and the passage together, so it can prefer the span that actually answers.
+**BM25** matches exact tokens: SKUs, error codes, names, rare words. **Vector search** matches paraphrases and misses the exact string. Retrieve a candidate list from both. Fuse them with **reciprocal rank fusion**: a document’s score is the sum of `1 / (k + rank)` across the lists that contain it. Rank starts at 1, and the usual constant is `k = 60`. Then run a **cross-encoder reranker** on a short candidate list, not on the whole corpus. The reranker sees the query and the passage together, so it can prefer the span that actually answers.
 
-Budget the latency. Keyword and vector search are milliseconds to low tens of milliseconds. The reranker is the slow step, so cap its input. Evaluate each stage on the same labeled set: recall after fusion, and answer accuracy after rerank. If you cannot say which stage saved which query, you cannot tune it.
+Budget the latency. The reranker scores each candidate with the query, so it is the slow step and you cap its input. Evaluate each stage on the same labeled set: recall after fusion, and answer accuracy after rerank. If you cannot say which stage saved which query, you cannot tune it.
 
 **Question: RAG over 10M docs with per-user authorization.**
 Enforce the allow-list in the retrieval query, before any passage reaches the model.
@@ -197,7 +197,7 @@ Ship, watch, sample, fix, and prove the fix on the same cases.
 
 Production traces feed a review queue: low retrieval scores, tool errors, user retries, thumbs-down, and a random sample. A reviewer labels the failure bucket and, when the answer should have been specific, writes the expected behavior. Those cases join the golden set. You change one thing (retrieval, prompt, tool, or model), run the offline suite, then shadow or canary the change. Promote when the target slice improves and the others hold. Close the loop by checking that the original traces would now pass.
 
-Assign an owner and a cadence. A loop with no one reading the queue is a log.
+Assign an owner and a cadence.
 
 **Question: The VPC must hold all sensitive data, but the customer wants a frontier model for RAG. What architecture works?**
 Leave the sensitive data in the VPC, and be explicit about what, if anything, crosses the boundary.
@@ -228,9 +228,9 @@ def merge(intervals: list[list[int]]) -> list[list[int]]:
 Sorting dominates: `O(n log n)` time and `O(n)` space for the output. Decide in the interview whether touching endpoints (`end == next start`) merge. The code above merges them. Empty input returns an empty list.
 
 **Question: Find the top-K similar vectors in a 10M-vector index without a hosted service.**
-Exact search is one matrix multiply: the query against the 10M rows. At dimension 768 in float32 that matrix is about 30 GB, so it fits a large GPU for offline batches and is a poor fit for high-QPS online serving.
+Exact search is one matrix multiply: the query against the 10M rows. At dimension 768 and float32 that matrix is `10^7 × 768 × 4` bytes, about 30.7 GB, so it fits a large GPU for offline batches and is a poor fit for high-QPS online serving.
 
-For online top-K, run an approximate index yourself. **HNSW** (a layered graph) gives high recall at low latency and uses more memory. **IVF-PQ** clusters the vectors and stores compressed codes, which cuts memory and loses some recall. Build the index offline, memory-map it, and tune the search breadth (`efSearch` or `nprobe`) on a recall-at-K set from real queries. Apply tenant and permission filters in the search, then re-rank the survivors with exact scores if you compressed them. Rebuilding weekly is normal. State the recall target before you pick the index.
+For online top-K, run an approximate index yourself. **HNSW** (a layered graph) gives high recall at low latency and uses more memory. **IVF-PQ** clusters the vectors and stores compressed codes, which cuts memory and loses some recall. Build the index offline, memory-map it, and tune the search breadth (`efSearch` for HNSW, `nprobe` for IVF) on a recall-at-K set from real queries. Faiss’s default `nprobe` is 1, which is too low to judge recall. Faiss HNSW cannot delete a vector, so a delete means a rebuild or another index. Apply tenant and permission filters in the search, then re-rank the survivors with exact scores if you compressed them. State the recall target before you pick the index.
 
 **Question: Implement scaled dot-product attention.**
 Scores are query–key dots, scaled so softmax does not saturate, then applied to the values. A causal mask writes `-inf` on future positions before the softmax.
@@ -275,7 +275,7 @@ Then look for **shift**. The live inputs differ from the pilot: new tenants, new
 **Question: Classical ML vs an LLM when the customer wants "AI" for everything.**
 Pick the method from the data and the cost of a mistake, then say so.
 
-Use classical ML or rules when the input is tabular, the label is known, latency and unit cost must be tiny, and you need a calibrated probability: fraud scores, forecasting, routing. Use an LLM when the input is language or messy documents and the output is language, extraction, or a tool choice. Use neither when the process is a form with ten valid values. Many products are a classical model or a retrieval step in front, and an LLM only where text is the work. Quote the eval you would run either way. “AI” is not an architecture.
+Use classical ML or rules when the input is tabular, the label is known, latency and unit cost must be tiny, and you need a calibrated probability: fraud scores, forecasting, routing. Use an LLM when the input is language or messy documents and the output is language, extraction, or a tool choice. Use neither when the process is a form with ten valid values. Many products are a classical model or a retrieval step in front, and an LLM only where text is the work. Quote the eval you would run either way.
 
 ---
 
@@ -284,12 +284,12 @@ Use classical ML or rules when the input is tabular, the label is known, latency
 **Question: One Spark task runs an hour while 199 finish instantly. Diagnose and fix the skew.**
 One key owns most of the rows, so one task does the work. Confirm it in the stage UI: one task’s input size or record count dwarfs the others. `GROUP BY` or a join on that key is the usual cause. Nulls often collapse into a single task too.
 
-Fix the skew at the source when you can: filter the hot key, aggregate it in two stages (salt, then unsalt), or broadcast the small side of the join so the large side is not shuffled on the hot key. Salting adds a random prefix to the hot key, aggregates, then aggregates again without the prefix. Raising `spark.sql.shuffle.partitions` does not fix a single hot key. It creates more tasks that still finish instantly, plus the same slow one.
+Adaptive Query Execution is on by default, and its skew join splits a skewed sort-merge or shuffled-hash partition. It does not split a hot aggregation key. A null group key still collapses into one task. Salt that key: add a random prefix, aggregate, then aggregate again without the prefix. Filter the hot key, or broadcast the small side of a join so the large side is not shuffled on it. Raising `spark.sql.shuffle.partitions` (default 200) does not isolate a single hot key. The extra tasks still finish instantly, and the hot key stays slow.
 
 **Question: Design a CDC pipeline from an Oracle ERP into a lakehouse, including deletes and schema evolution.**
 **Change data capture (CDC)** reads the database’s ordered changes, not a full dump each night.
 
-Use the database log (Oracle LogMiner or a vendor CDC tool) so you get inserts, updates, and deletes in commit order. Land the raw change events in the lake as an append-only log, including the operation type, the primary key, and the source timestamp or SCN. Apply them into a current-state table with a merge: upsert on the key, and delete when the operation says delete. A nightly snapshot alone cannot tell a delete from a row you have never seen.
+Use a production change-data-capture product that reads the redo log in commit order. Oracle’s production path is GoldenGate. LogMiner is the documented interface for debugging redo, not for production replication, and `CONTINUOUS_MINE` is desupported. Land the raw change events in the lake as an append-only log, including the operation type, the primary key, and the source timestamp or SCN. Apply them into a current-state table with a merge: upsert on the key, and delete when the operation says delete. A nightly snapshot alone cannot tell a delete from a row you have never seen.
 
 For schema evolution, write new files with the new columns and keep old files readable. Add columns as nullable. Do not rewrite history for a rename until you have mapped old to new. Version the apply job. When the ERP changes a column type, quarantine the bad batch and alert. Ordering is per key. A late event must not overwrite a newer one: merge with a condition on the source version.
 
@@ -374,7 +374,7 @@ Design the app so the next failure is readable from those signals. A container y
 **Question: Turn a successful pilot into production with a 99.9% SLA and a security review.**
 A pilot proves the task. Production proves you can run it while someone is asleep, and that security will sign it.
 
-Write the SLO: 99.9% is about 43 minutes of unavailability a month, measured on the user-facing route, with an error budget. Add a second instance, health checks, a rollback, and a degraded mode that abstains when the model is down. Put secrets in a manager, pin dependencies, and log without the customer’s documents. Threat-model the data flow: where prompts, documents, embeddings, and traces live, who can read them, and how long they stay. Complete the customer’s review with that diagram, a data-processing note, and a pen-test or their questionnaire. Load-test at the contracted peak. Define paging, an on-call rotation, and the runbook for the three failures you already saw in the pilot. Do not promise 99.9% on a single laptop process.
+Write the SLO: 99.9% allows 43.2 minutes of unavailability in a 30-day month, measured on the user-facing route, with an error budget. Add a second instance, health checks, a rollback, and a degraded mode that abstains when the model is down. Put secrets in a manager, pin dependencies, and log without the customer’s documents. Threat-model the data flow: where prompts, documents, embeddings, and traces live, who can read them, and how long they stay. Complete the customer’s review with that diagram, a data-processing note, and a pen-test or their questionnaire. Load-test at the contracted peak. Define paging, an on-call rotation, and the runbook for the three failures you already saw in the pilot. Do not promise 99.9% on a single laptop process.
 
 **Question: The demo only runs on a laptop. Deploy it into a customer VPC with no outbound internet.**
 Package everything the process needs, because the VPC cannot fetch it later.
@@ -413,7 +413,7 @@ Bill the successful work once, even when the client or the provider retries.
 Give every request an idempotency key. Record usage (input tokens, output tokens, tool calls) in a ledger row keyed by that id, in the same transaction that marks the request complete. A retry sees the row and does not add a second charge. Emit the ledger from the server that knows the outcome, not from the client. Aggregate by tenant, model, and hour for invoices. Keep a reservation or a quota check before the call so a tenant cannot spend without a limit. Separate “attempted” from “billable” so a 500 does not become revenue. Reconcile the ledger with the provider’s invoice. The gap is your bug or their billing lag, and you want to see it before the customer does.
 
 **Question: The LLM provider is down 4 hours against a 99.9% SLA. Design the failover.**
-Four hours is already most of a month’s error budget at 99.9% (about 43 minutes). Failover has to be automatic and already built.
+Four hours is 240 minutes, more than five times the 43.2 minutes a 99.9% SLO allows in a 30-day month. Failover has to be automatic and already built.
 
 Detect the outage with error rate and timeout rate, and open the circuit. Shift traffic to a second provider or a smaller in-VPC model. If the fallback is weaker, degrade on purpose: answer from cache, abstain, or queue batch work, and tell the user the system is degraded. Stop retries against the dead provider. Page a human. When the provider returns, close the circuit gradually and watch quality, not just HTTP 200s. A provider that returns 200 with empty nonsense is still down.
 
@@ -436,7 +436,7 @@ Who does the step today, how often, what a good result is, and what a bad one co
 **Question: The customer's request is vague with no success criteria. How do you build an engagement plan?**
 You write the criteria with them before you write a plan that pretends they exist.
 
-Restate the request as a user, a task, and a cost of failure. Propose three measurable outcomes and ask which one they will use at the go/no-go. Name the data you need, the people who must be in the room, and the decision the pilot is allowed to make. Put a short discovery phase on the calendar with an exit: proceed, narrow, or stop. A plan full of model work and empty of a metric is a plan to argue later.
+Restate the request as a user, a task, and a cost of failure. Propose three measurable outcomes and ask which one they will use at the go/no-go. Name the data you need, the people who must be in the room, and the decision the pilot is allowed to make. Put a short discovery phase on the calendar with an exit: proceed, narrow, or stop.
 
 **Question: Role-play discovery with a bank VP who says "We need a chatbot."**
 Treat “chatbot” as a hypothesis. Find the job, the risk, and the number.
@@ -456,7 +456,7 @@ Say that no model of this kind is 100% on open-ended answers, and that a written
 **Question: Your live demo breaks in front of the customer.**
 Narrate the failure, switch to a path you prepared, and learn the one fact the breakage just gave you.
 
-Say what you expected the screen to do. Fall back to the recorded trace, the golden question you know works, or the architecture diagram. Do not invent a cause while the room watches. Take one minute to see whether it is the network, the auth, or the model, then move on. After the meeting, write the cause and the fix, and send it the same day. A demo that dies and is explained beats one that is quietly restarted with no account of what the customer saw.
+Say what you expected the screen to do. Fall back to the recorded trace, the golden question you know works, or the architecture diagram. Do not invent a cause while the room watches. Take one minute to see whether it is the network, the auth, or the model, then move on. After the meeting, write the cause and the fix, and send it the same day.
 
 **Question: The agent insults a customer and fabricates a refund policy, and screenshots are public. Your first 24 hours?**
 Stop the behavior, tell the truth, and preserve the trace.
@@ -481,10 +481,10 @@ Read the clause and the demo that was shown. Tell your lead and the account owne
 **Question: Three months in, only 12% adoption and the customer blames your platform.**
 Measure the funnel before you defend the platform.
 
-Where do users drop: they never get access, they open it once, they get a wrong answer, or the answer is right and slower than the old shortcut. Sit with five users who did not return. If the product fails the task, say so and fix that task. If they were never trained, never permitted, or still graded on the old workflow, the platform metric will not move until the customer changes that. Share the funnel and ask for one owner of adoption on their side. A blame meeting without the drop-off numbers is a meeting you will have again.
+Where do users drop: they never get access, they open it once, they get a wrong answer, or the answer is right and slower than the old shortcut. Sit with five users who did not return. If the product fails the task, say so and fix that task. If they were never trained, never permitted, or still graded on the old workflow, the platform metric will not move until the customer changes that. Share the funnel and ask for one owner of adoption on their side.
 
 **Question: "The AI is producing incorrect answers," with no logs or examples. What do you do first?**
-You cannot debug an adjective. Collect five cases, then diagnose.
+Collect five cases, then diagnose.
 
 Ask for the time, the user, the question, and what the right answer should have been. Turn on or pull the trace for those requests. If they have no examples, sit with them and reproduce one. Until you have a question and the context the model saw, do not change the prompt. Thank them for the report and give a time you will come back with the bucket the failure sits in.
 
@@ -524,14 +524,14 @@ For inputs, compare a live window with a reference window: PSI or a binned popul
 **Question: What is KV cache, why does it dominate serving memory, and how do you size it for a 70B model?**
 The **KV cache** stores the past keys and values so each new token does not recompute attention over the prefix. Its size grows with layers, KV heads, head dimension, sequence length, batch, and bytes per number.
 
-Per token, in bytes: `2 × layers × kv_heads × head_dim × bytes`. The 2 is keys plus values. A 70B-class model with grouped-query attention, 80 layers, 8 KV heads, head dimension 128, and bfloat16 (2 bytes) is `2 × 80 × 8 × 128 × 2 = 327,680` bytes, about 320 KB per token. An 8k-token sequence is about 2.5 GB of cache before weights. The weights of a 70B model in bfloat16 are about 140 GB and are shared. The cache is per sequence, so concurrency, not the parameter count, is what runs you out of memory.
+Per token, in bytes: `2 × layers × kv_heads × head_dim × bytes`. The 2 is keys plus values. Llama 3.1 70B and Llama 3.3 70B publish 80 layers, 8 KV heads, and head dimension 128. In bfloat16 (2 bytes) that is `2 × 80 × 8 × 128 × 2 = 327,680` bytes, 320 KiB per token. An 8,192-token sequence is 2.5 GiB of cache before weights. A 70B model’s weights in bfloat16 are about 140 GB and are shared across sequences. The cache is per sequence, so concurrency, not the parameter count, is what runs you out of memory.
 
 Size it from the concurrency you promise: sequences × max tokens × bytes per token, plus fragmentation. Paged attention allocates the cache in blocks so a short request does not reserve the maximum. Cut memory with fewer KV heads, lower precision for the cache, a shorter context, or a smaller batch.
 
 **Question: Prefill vs decode: different bottlenecks, and when does separating them help?**
 **Prefill** reads the whole prompt and builds the KV cache. It is a large matrix multiply, so it is compute-bound and likes a big GPU. **Decode** produces one token at a time and must read the weights and the cache for that token. It is memory-bandwidth-bound. A long prompt with a short answer is prefill. A short prompt with a long answer is decode.
 
-Separating them helps when the mix is uneven and the two stages steal from each other. A dedicated prefill pool can chew a 100k-token prompt without stalling a decode pool that is serving interactive tokens. It costs a network hop to move the cache, and it is wasted complexity when every request is small and similar. Measure time to first token and tokens per second separately before you split the cluster.
+Separating them helps when one pool cannot hold both SLOs. A dedicated prefill pool can take a very long prompt without stalling interactive decode. Moving the cache costs a network hop, and the split is wasted when every request is small and similar. On one server, vLLM’s chunked prefill is enabled by default when the server can use it, and it prioritizes decode while mixing in prefill chunks. Measure time to first token and tokens per second separately before you split the cluster.
 
 **Question: Capacity-plan GPU count for 1,000 inference requests per second.**
 Start from tokens per second, not from a GPU sticker.
@@ -656,7 +656,7 @@ HTTP retries, agent retries, and at-least-once queues will deliver the same requ
 **Question: The Salesforce API has strict rate limits and the agent must process thousands of records. Design it.**
 Do not let the agent call Salesforce once per record on the user’s clock.
 
-Bulk-read and bulk-write through the API’s batch endpoints, or pull into your store and let the agent work there. A worker drains a queue at a rate under the documented limit, with a token bucket that accounts for the whole org, not one agent. Respect `Retry-After`, back off, and jitter. Prioritize interactive single-record calls over the backfill so a human in the UI does not wait behind a migration. Checkpoint the cursor so a failure resumes. Cache reads that the agent will ask for again. Measure in records per minute against the limit, and shed load before Salesforce sheds it for you.
+Use Bulk API 2.0 when the job is more than 2,000 records. It creates the batches. Smaller jobs use bulkified REST, such as Composite, or pull the records into your store and let the agent work there. A worker drains a queue under the org’s allocation, with one token bucket for the whole org. Read `Sforce-Limit-Info` (`api-usage`) on each response. The daily allocation is a soft limit. A sustained overrun returns HTTP 403 `REQUEST_LIMIT_EXCEEDED`. Back off with jitter on that error. The older advice was to wait on `Retry-After`, which these responses do not document. Prioritize interactive single-record calls over the backfill so a human in the UI does not wait behind a migration. Checkpoint the cursor so a failure resumes. Cache reads that the agent will ask for again. Shed load before the protection limit sheds it for you.
 
 **Question: The agent updates the CRM, posts to Slack, and creates a ticket, and one fails. How do you handle it?**
 Record the intent once, then run each side effect as its own idempotent step with a visible state.
@@ -721,7 +721,7 @@ def call_with_retry(do_request, idempotency_key: str, attempts: int = 5) -> Resp
             return response
         if attempt == attempts - 1:
             raise Retryable("upstream still failing") from error
-        # Honor a server delay when you have one. Full jitter avoids a stampede.
+        # Full jitter: uniform(0, min(cap, base * 2^attempt)), attempt starting at 0.
         time.sleep(random.uniform(0, delay))
         delay = min(delay * 2, 5.0)
     raise Retryable("unreachable")
@@ -821,7 +821,7 @@ The offline score describes a different problem from the one you deployed. Find 
 **Question: The customer stops the A/B test as soon as significance appears. What's wrong?**
 They are peeking. Under a fixed-sample test, “stop when p < 0.05” inflates false positives, because they gave themselves many chances to win.
 
-A test designed for one look at N users does not stay at 5% error if you look every day and stop at the first win. Early stops favor noise, especially with a small sample. Use a sample size set in advance and one analysis, or use a sequential method that was built for repeated looks (alpha spending, or a always-valid interval) and obey its stopping rule. Either way, decide the metric, the minimum effect that matters, and the guardrails before the test starts. Stopping because the chart looked good on Tuesday is not one of those rules.
+A test designed for one look at N users does not stay at 5% error if you look every day and stop at the first win. Early stops favor noise, especially with a small sample. Use a sample size set in advance and one analysis, or use a sequential method that was built for repeated looks (alpha spending, or an always-valid interval) and obey its stopping rule. Either way, decide the metric, the minimum effect that matters, and the guardrails before the test starts. Stopping because the chart looked good on Tuesday is not one of those rules.
 
 **Question: Offline eval improved but the A/B test shows no business lift. Why?**
 The offline metric moved, and the business metric does not measure the same thing.
@@ -845,7 +845,7 @@ On a recent, untouched labeled set, plot predicted probability against observed 
 | LLM judge | A model that scores or ranks outputs. Trust it only where humans agree. |
 | Cascade | Try a cheaper model first. Escalate when a check says the draft is weak. |
 | BM25 | Keyword ranker. Strong on exact ids, codes, and rare words. |
-| Reciprocal rank fusion | Merge ranked lists by summing `1 / (k + rank)`. |
+| Reciprocal rank fusion | Sum `1 / (k + rank)` across lists. Rank starts at 1. Usual `k` is 60. |
 | Cross-encoder reranker | Scores a query and a passage together. Run it on a short candidate list. |
 | Pre-filter | Apply permissions inside retrieval, before a passage reaches the model. |
 | Idempotency key | Client token that makes a repeated write return the original result. |
@@ -866,7 +866,7 @@ On a recent, untouched labeled set, plot predicted probability against observed 
 | Direct prompt injection | The user tries to override policy in the chat turn. |
 | Indirect prompt injection | The override is hidden in data the model was asked to read. |
 | Excessive agency | The agent’s tools are broader or less checked than the task needs. |
-| Error budget | The downtime a 99.9% SLO allows. About 43 minutes in a 30-day month. |
+| Error budget | Downtime a 99.9% SLO allows. 43.2 minutes in a 30-day month. |
 | Peeking | Stopping an A/B test at the first significant look. Inflates false positives. |
 
 ---
@@ -874,12 +874,12 @@ On a recent, untouched labeled set, plot predicted probability against observed 
 ## Formulas
 
 - **Scaled dot-product attention:** `softmax(Q Kᵀ / √d_k) V`. Causal mask writes `-inf` before the softmax.
-- **KV cache per token:** `2 × layers × kv_heads × head_dim × bytes`. About 320 KB/token for an 80-layer, 8-KV-head, dimension-128 model in bfloat16.
+- **KV cache per token:** `2 × layers × kv_heads × head_dim × bytes`. 320 KiB/token for Llama 3.1 and Llama 3.3 70B (80 layers, 8 KV heads, head dim 128, bfloat16). An 8,192-token sequence is 2.5 GiB.
 - **Sequence cache:** `bytes_per_token × sequence_length × concurrent_sequences`.
 - **Inference demand:** `requests_per_second × (prompt_tokens + output_tokens)`.
 - **GPU count:** `ceil(demand / measured_goodput) × headroom`, sized separately for prefill and decode.
-- **Monthly downtime at 99.9%:** `30 × 24 × 60 × 0.001 ≈ 43 minutes`.
-- **Reciprocal rank fusion:** `score(d) = Σ 1 / (k + rank_i(d))` over the lists that contain `d`.
+- **Monthly downtime at 99.9%:** `30 × 24 × 60 × 0.001 = 43.2 minutes`. Four hours is 240 minutes, more than five times that budget.
+- **Reciprocal rank fusion:** `score(d) = Σ 1 / (k + rank_i(d))` over the lists that contain `d`. Rank starts at 1. Usual `k` is 60.
 - **ROC AUC:** probability a random positive scores above a random negative.
 - **Accuracy trap:** with 99.5% negatives, always predicting negative is already 99.5% accurate.
 - **Cohort retention at month k:** users from the cohort active in month k, divided by the cohort size.
@@ -888,4 +888,4 @@ On a recent, untouched labeled set, plot predicted probability against observed 
 
 ---
 
-*Study aid for the Top 100 Forward Deployed Engineer questions. Check SLA math, serving figures, and vendor limits against current docs before you quote them.*
+*Study aid for the Top 100 Forward Deployed Engineer questions. SLA math, serving figures, and vendor limits in this file match current official documentation.*
