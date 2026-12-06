@@ -2901,7 +2901,7 @@ MCP · Architecture
 
 ### 26.3 Explained Properly
 
-MCP (Model Context Protocol) is a standard way for an AI app, the client, to discover and call tools exposed by servers. Local servers use stdio. Remote servers use Streamable HTTP. The old HTTP+SSE transport is deprecated. With three tools you can connect everything directly. With fifty, direct wiring becomes a mess: every client holds credentials for every server, nobody has one audit trail, and the model reads thousands of tokens of tool descriptions on every request. The fix is a control layer. Clients talk only to the gateway. The gateway knows who the user is, which agent is calling and what the task is, so it can decide which tools are visible, attach a short-lived credential, validate the arguments and write an audit record. Servers sit behind it, isolated from each other and given the least power they need.
+MCP (Model Context Protocol) is a standard way for an AI app, the client, to discover and call tools exposed by servers. Local servers use stdio. Remote servers use Streamable HTTP: each JSON-RPC message is its own POST to one endpoint, and the server may answer with JSON or an SSE stream for that request. As of the 2026-07-28 spec there is no protocol-level session and no standalone GET stream. The old HTTP+SSE transport is deprecated. With three tools you can connect everything directly. With fifty, direct wiring becomes a mess: every client holds credentials for every server, nobody has one audit trail, and the model reads thousands of tokens of tool descriptions on every request. The fix is a control layer. Clients talk only to the gateway. The gateway knows who the user is, which agent is calling and what the task is, so it can decide which tools are visible, attach a short-lived credential, validate the arguments and write an audit record. Servers sit behind it, isolated from each other and given the least power they need.
 
 AI Engineering Notebook | 83 / 179
 
@@ -2943,7 +2943,7 @@ Clients never talk to servers directly. Every call passes the gateway.
 2. Register each server with owner, version, scopes and schema; pin and hash the tool descriptions
 3. Run servers isolated: own container, network policy, egress allow-list, no shared credentials
 4. Gateway: validate OAuth tokens, apply RBAC/ABAC per tool, rate-limit, enforce timeouts and schemas
-5. Build toolsets of 8-12 tools per task, or let the agent search the registry and load tools on demand
+5. Give each task a small toolset, or let the agent search the registry and load tools on demand
 6. Keep secrets in a vault; issue per-call tokens that live minutes, never put keys in prompts
 7. Trace each request end to end; alert on unusual tools, volumes or arguments
 8. Onboard new servers through security review, canary traffic and a one-click kill switch
@@ -2958,9 +2958,9 @@ A support agent sees 9 of the 52 tools: ticket search, knowledge-base search and
 
 ### 26.7 Numbers & Metrics
 
-- 52 tools × ~300 tokens of definitions ≈ 15K tokens per request; a 10-tool toolset ≈ 3K
-- Gateway overhead target: under 20 ms at p95
-- Downstream token lifetime: 5-15 minutes, scoped to one user or one customer
+- Count definition tokens for the full catalog versus the toolset you actually send
+- Keep gateway overhead well below the downstream tool call
+- Downstream credentials stay short-lived and scoped to one user or one customer
 - Goal: 100% of tool calls audited, tool-selection accuracy tracked per toolset
 
 ### 26.8 Pitfalls & Fixes
@@ -3007,13 +3007,13 @@ MCP · Security
 ### 27.2 Core Idea
 
 - Authentication = prove identity; authorization = decide allowed actions. Do both on every request
-- Remote servers use OAuth 2.1 with PKCE over Streamable HTTP. The MCP server is the resource server and publishes Protected Resource Metadata (RFC 9728) so the client can find the authorization server
+- When a remote server requires auth, use OAuth 2.1 with PKCE (S256) over Streamable HTTP. The MCP server is the resource server and publishes Protected Resource Metadata (RFC 9728) so the client can find the authorization server. Authorization is optional in the spec
 - The client must send the resource indicator (RFC 8707) for this server's canonical URI, and the server must reject tokens whose audience is not itself
 - Authorize per tool and per data row using scopes plus policy, enforced in code, never in the prompt. Local stdio servers skip this OAuth flow and read credentials from the environment
 
 ### 27.3 Explained Properly
 
-Think of the MCP server as a building with many rooms. Authentication is the badge check at the door. Authorization is which rooms the badge opens. A remote call that has no token gets 401 with Protected Resource Metadata, either in the WWW-Authenticate header or at the well-known metadata URL. The client then runs OAuth 2.1 with PKCE against the listed authorization server and asks for a token for this server only, using the resource parameter. On every later call the server checks the token's signature, issuer, expiry, and audience before any tool code runs. It must never forward that same token to another API (the confused-deputy problem). If it needs a downstream API, it exchanges the token for a new, narrower one. Dynamic client registration is legacy. Prefer Client ID Metadata Documents when the authorization server supports them. Local stdio servers are different: they run as the user's own process and read credentials from the environment.
+Think of the MCP server as a building with many rooms. Authentication is the badge check at the door. Authorization is which rooms the badge opens. A call with no valid token gets 401, and the WWW-Authenticate header points at the Protected Resource Metadata document. The client then runs OAuth 2.1 with PKCE (S256) against the listed authorization server and refuses to continue if that server does not advertise PKCE. It asks for a token for this server only, using the resource parameter. On every later call the server checks the token's signature, issuer, expiry, and audience before any tool code runs. It must never forward that token to another API (token passthrough). If it needs a downstream API, it uses a separate token that API's authorization server issued for the MCP server. Dynamic client registration is legacy. Prefer Client ID Metadata Documents when the authorization server supports them. Local stdio servers are different: they run as the user's own process and read credentials from the environment.
 
 AI Engineering Notebook | 87 / 179
 
@@ -3045,7 +3045,7 @@ The client gets a token once; the server checks it and the policy on every call.
 
 1. Sign-in: the client calls the server and gets 401 plus Protected Resource Metadata pointing at the authorization server. The user logs in and approves the scopes. The token request includes this server as the resource. PKCE protects the code exchange.
 2. Validation: on each call the server verifies signature, issuer, expiry, audience and scopes. Anything wrong is rejected before the tool code runs.
-3. Authorization: a policy decides if this user may run this tool on this data. If the tool needs another API, the server swaps the token for a narrow downstream one.
+3. Authorization: a policy decides if this user may run this tool on this data. If the tool needs another API, the server calls it with a separate token issued for that API.
 
 ### 27.5 Step by Step
 
@@ -3054,8 +3054,8 @@ The client gets a token once; the server checks it and the policy on every call.
 3. Define scopes per capability, such as tickets:read, tickets:write, refunds:create
 4. Validate JWTs: signature, issuer, expiry, audience, scopes, with cached signing keys
 5. Add authorization beyond scopes: roles, tenant id and row-level checks (OPA or Cedar policies)
-6. Use token exchange for downstream calls; never pass the client's token through
-7. Keep access tokens short (minutes), rotate refresh tokens, support revocation
+6. Get a separate token for each downstream API; never pass the client's token through
+7. Keep access tokens short-lived; public clients rotate refresh tokens; support revocation
 8. Audit every allow and deny; test with a stolen-token and wrong-tenant scenario
 
 AI Engineering Notebook | 88 / 179
@@ -3068,15 +3068,14 @@ Maya's agent calls delete_ticket. Her token has tickets:read only, so the server
 
 ### 27.7 Numbers & Metrics
 
-- Access token life: 5-15 minutes; refresh tokens rotated on every use
-- Token validation adds about 1-5 ms when signing keys are cached
+- Access tokens stay short-lived; public clients rotate refresh tokens
 - Target: 0 tool calls executed without a validated token and policy decision
 - Alert if deny rate or scope-escalation requests spike
 
 ### 27.8 Pitfalls & Fixes
 
 - Accepting any valid token for any server → check the audience
-- Passing the user's token to downstream APIs → token exchange
+- Passing the user's token to downstream APIs → a separate token issued for that API
 - Checking only scopes, not data ownership → add tenant and row checks
 - Secrets in prompts or tool arguments → vault and environment only
 - Long-lived shared service tokens → per-user, short-lived tokens
@@ -3089,7 +3088,7 @@ Maya's agent calls delete_ticket. Her token has tickets:read only, so the server
 
 ### 27.10 Interview Answer (30 sec)
 
-OAuth 2.1 with PKCE on Streamable HTTP. The server publishes Protected Resource Metadata, the client requests a token for this server's URI, and every call checks signature, issuer, expiry, and audience. Scope, policy, and row checks live in code. Downstream calls get a new narrower token. Stdio servers take credentials from the environment instead.
+OAuth 2.1 with PKCE on Streamable HTTP. The server publishes Protected Resource Metadata, the client requests a token for this server's URI, and every call checks signature, issuer, expiry, and audience. Scope, policy, and row checks live in code. Downstream calls use a separate token issued for that API, not the client's token. Stdio servers take credentials from the environment instead.
 
 AI Engineering Notebook | 89 / 179
 
@@ -3370,7 +3369,7 @@ Only high-risk actions pass through the human box.
 
 1. List all tools and give each a risk tier from reversibility, money, data and audience
 2. Write policy rules in code, such as “refund over 100 dollars needs approval”
-3. Checkpoint the agent before the action (for example LangGraph interrupt with a checkpointer)
+3. Checkpoint the agent before the action. LangGraph `interrupt()` needs a checkpointer; resume with `Command(resume=answer)`, which re-runs that node from the start
 4. Send a clear request: action, arguments, reason, expected effect, link to context
 5. Support approve, edit and reject; feed the reason back to the agent on reject
 6. Add timeouts and escalation, and re-validate the action before executing
@@ -3502,7 +3501,7 @@ An agent books a flight and then a hotel. The hotel API returns 503 twice, then 
 - Retry waits: 1 s, 2 s, 4 s, 8 s plus random jitter; max 3-5 attempts
 - Self-correction limit: 2-3 tries, then escalate
 - Track tool error rate, retry rate, recovered-after-retry rate, and runs ended by escalation
-- Breaker opens after about 5 failures in 30 s and tests again after 30-60 s
+- Open the breaker after repeated failures in a short window, then probe again before sending full traffic
 
 ### 31.8 Pitfalls & Fixes
 
@@ -3774,7 +3773,7 @@ LangGraph · State
 
 ### 34.3 Explained Properly
 
-LangGraph models an agent as a graph of nodes that read and update a shared state. A checkpointer takes a snapshot of that state after each step and stores it under a thread id. Later you can load the latest snapshot to continue, load an older one to “time travel”, or look at the history to see how the state changed. This enables three things: crash recovery (restart the process, call the graph with the same thread id, it continues from the last saved step), human-in-the-loop (interrupt pauses the run and saves it until a person answers), and debugging (replay or fork from any checkpoint). One rule matters: the node that was running when the crash happened will run again, so nodes with side effects must be idempotent.
+LangGraph models an agent as a graph of nodes that read and update a shared state. A checkpointer saves a snapshot at each super-step under a thread id. Reusing that id does not by itself resume: `invoke(None, config)` continues after an error from the latest checkpoint, and `Command(resume=answer)` answers an `interrupt()`. New input on the same thread starts from the entry point again. Time travel uses `get_state_history` and `update_state`, then `invoke(None)` on the chosen checkpoint. The in-progress node runs again, and an interrupted node restarts from its first line, so side effects must be idempotent. Nodes that already finished in that super-step are kept as pending writes and are not re-run.
 
 AI Engineering Notebook | 112 / 179
 
@@ -3817,7 +3816,7 @@ State is saved after each step and read back on resume.
 ### 34.5 Step by Step
 
 1. Define a typed state (TypedDict or Pydantic) with only data you need to persist
-2. Create a checkpointer: InMemorySaver for tests, SqliteSaver for local, PostgresSaver for production
+2. Create a checkpointer: `InMemorySaver` for tests, `SqliteSaver` for local, `PostgresSaver` (or `AsyncPostgresSaver`) for production. Call `setup()` once on the Postgres saver. Install the sqlite and postgres packages separately. On Postgres, keep `thread_id` under 255 characters. The older in-memory name is `MemorySaver`
 3. Compile: graph = builder.compile(checkpointer=saver)
 4. Run with config = {"configurable": {"thread_id": "order-123"}}
 5. To resume after a crash, invoke again with the same thread_id (input None continues)
@@ -3831,14 +3830,14 @@ AI Engineering Notebook | 113 / 179
 
 ### 34.6 Worked Example
 
-A refund graph has the nodes: fetch_order, decide, charge_refund, notify. The process dies after charge_refund starts. On restart the same thread_id is called; LangGraph reloads the last snapshot and runs charge_refund again. Because the node sends an idempotency key, the bank ignores the duplicate, and notify then runs once.
+A refund graph has the nodes: fetch_order, decide, charge_refund, notify. The process dies after charge_refund starts. On restart the same thread_id is invoked with input None; LangGraph reloads the last snapshot and runs charge_refund again. Because the node sends an idempotency key, the bank ignores the duplicate, and notify then runs once.
 
 ### 34.7 Numbers & Metrics
 
-- Checkpoint write adds about 5-20 ms per step with Postgres (varies)
-- Keep state under a few hundred KB; store big files in object storage and keep only references
-- Track resume success rate and time to recover after crash
-- Retention: keep active threads fully; prune old ones after 30-90 days
+- Measure checkpoint-write time on your database; it sits on every super-step
+- Keep state small; store big files in object storage and keep only references
+- Track resume success rate and time to recover after a crash
+- Retention: keep active threads, and prune old ones on a schedule you choose
 
 ### 34.8 Pitfalls & Fixes
 
@@ -3860,7 +3859,7 @@ AI Engineering Notebook | 114 / 179
 
 ### 34.10 Interview Answer (30 sec)
 
-Compile the graph with a Postgres checkpointer and give each run a thread_id. State is saved after every step, so the same thread_id resumes after a crash or an interrupt. Make nodes idempotent, keep state small, and use history and update_state for debugging.
+Compile the graph with a Postgres checkpointer and give each run a thread_id. State is saved after every super-step. Continue after a crash with `invoke(None)`; answer an `interrupt()` with `Command(resume=...)`. Make nodes idempotent, keep state small, and use history and `update_state` for debugging.
 
 — end of page 34 —
 
@@ -4059,10 +4058,10 @@ After a product launch, support questions mention “Pulse mode”, a feature th
 
 ### 36.7 Numbers & Metrics
 
-- Alert example: centroid cosine shift above 0.05, or no-good-result rate up 2× over a week
-- Golden set of 300-500 labeled queries; recall@10 should stay within 2 points
-- Mean top-1 similarity: watch a drop of more than 0.05 against baseline
-- Embedding sample size: 5K-10K per window is enough for stable statistics
+- Alert on a sustained centroid shift, or on the no-good-result rate rising sharply over a week; set the cut from normal variation
+- Keep a labeled golden set and watch recall@10 per refresh
+- Watch mean top-1 similarity against the baseline
+- Use an embedding sample large enough that day-to-day noise does not page you
 
 ### 36.8 Pitfalls & Fixes
 
@@ -4156,7 +4155,7 @@ Only changes flow through; everything is safe to run twice.
 2. Publish events to a queue partitioned by document id so per-document order is kept
 3. Parse and chunk deterministically; chunk id = doc id + position or hash
 4. Compare chunk hashes with the store; skip unchanged chunks
-5. Embed new chunks in batches of 64-256; use autoscaled GPU or API workers with rate limits
+5. Embed new chunks in batches sized to the provider's limit; use autoscaled GPU or API workers with rate limits
 6. Upsert vectors and keyword entries; delete removed chunks; ignore stale versions
 7. Retry with backoff; send poison messages to a dead-letter queue
 8. Monitor lag, throughput and failures; rebuild into a new index (blue-green) when the embedding model or chunking changes
@@ -4270,7 +4269,7 @@ AI Engineering Notebook | 129 / 179
 
 1. Compute a content hash to remove exact duplicates; use MinHash, SimHash or embedding similarity (e.g. above 0.95) for near duplicates
 2. Choose the canonical copy by source authority, completeness and recency; keep links to the others
-3. Add metadatdoc id, version, effective date, expiry, status, owner, authority rank
+3. Add metadata: doc id, version, effective date, expiry, status, owner, authority rank
 4. Mark old versions superseded instead of deleting, so history still exists for audits
 5. Filter retrieval to status = active and the right effective date; boost newer versions
 6. Detect conflicts by comparing retrieved chunks on the same topic (rules or an LLM check)
@@ -4283,7 +4282,7 @@ Question: “How many days of remote work are allowed?” Search finds the 2021 
 
 ### 38.7 Numbers & Metrics
 
-- Near-duplicate rate is often 10-30% in enterprise corpora; measure yours
+- Measure the near-duplicate rate in your corpus
 - Track share of retrieved chunks that are superseded (target 0%)
 - Conflict rate per 1,000 queries and time to resolve a flagged conflict
 - Review cycle: documents older than 12 months get an owner check
@@ -4392,10 +4391,10 @@ A user in Pune asks in Hindi about the leave policy; the only up-to-date documen
 
 ### 39.7 Numbers & Metrics
 
-- Compare recall@10 per language; a gap of more than 10 points means work is needed
+- Compare recall@10 per language; a wide gap means work is needed
 - Cross-language recall (question language ≠ document language) as its own metric
-- Tokens: non-Latin scripts often use 1.5-3× more tokens, so budget context accordingly
-- Latency: language detection under 10 ms; reranker 100-200 ms for 50 candidates
+- Non-Latin scripts often cost more tokens per word; measure that on your tokenizer and budget context from it
+- Measure language-detection and reranker latency on your stack
 
 ### 39.8 Pitfalls & Fixes
 
@@ -4482,7 +4481,7 @@ Every element becomes a chunk of the right shape.
 4. Write a one-line summary and key values for each table, and index both
 5. Caption charts and images with a vision model; store the image and its caption, plus nearby text
 6. Chunk by section; never cut a table, list or figure caption in the middle
-7. Add metadatelement type, page, section, source; boost tables for numeric questions
+7. Add metadata: element type, page, section, source; boost tables for numeric questions
 8. Evaluate by element type: table question recall, scan OCR accuracy, figure retrieval
 
 AI Engineering Notebook | 137 / 179
@@ -4583,7 +4582,7 @@ AI Engineering Notebook | 141 / 179
 ### 41.5 Step by Step
 
 1. Define supported modalities and questions, e.g. “find the moment the demo failed”
-2. Audio: transcribe with Whisper or similar; add timestamps, speakers and language
+2. Audio: transcribe completed files with the provider's current speech-to-text model. On the OpenAI API that model is `gpt-transcribe`; the older name is Whisper (`whisper-1` is deprecated). Store a time range per segment. Add speaker labels only when the model you call still returns them
 3. Images: OCR for text, caption with a vision model, and embed with a multimodal model
 4. Video: detect scenes, sample keyframes, caption them, align with the transcript, store in 30-60 s segments
 5. Index text segments in BM25 plus a text vector index; image and frame vectors in a second index
@@ -4597,7 +4596,7 @@ Question: “Show me where the CEO explains the pricing change.” Speech transc
 
 ### 41.7 Numbers & Metrics
 
-- Audio ASR cost ≈ roughly 1x real time on one GPU for large models; batch overnight
+- Batch file transcription off the request path; measure throughput on your hardware or provider
 - A 1-hour video ≈ 60-120 segments of 30-60 s, plus 1 keyframe per segment
 - Evaluate recall@10 per modality and end to end; track word error rate for ASR
 - Storage: raw media in object storage, only text and vectors in the search index
@@ -4701,7 +4700,7 @@ AI Engineering Notebook | 145 / 179
 5. Have experts relabel or drop the suspects; resolve contradictions with the latest guideline or a majority with a tie-break expert
 6. Optionally relabel with a stronger model and keep only where humans agree
 7. Use robust training: lower learning rate, fewer epochs, label smoothing, early stopping on the gold set
-8. Keep 300-1000 gold examples out of training; re-measure after every cleaning round
+8. Keep a gold set out of training; re-measure after every cleaning round
 
 ### 42.6 Worked Example
 
@@ -4709,10 +4708,10 @@ A support dataset has 12,000 examples. Near-duplicate grouping finds 340 prompts
 
 ### 42.7 Numbers & Metrics
 
-- A cleaner 5K-10K set often beats a noisy 50K set
+- A smaller clean set often beats a larger noisy one; measure that on the gold set
 - Review the top 5-10% of suspect examples first, where errors are densest
 - Annotator agreement target: kappa ≥ 0.7 on the final guideline
-- Gold set: 300-1000 examples, never used for training
+- Gold set: held out of training, and large enough to trust the metric
 
 AI Engineering Notebook | 146 / 179
 
@@ -4780,7 +4779,7 @@ flowchart TD
   n5["Chosen / rejected / tie"]
   n6["Quality checks"]
   n7["DPO dataset (versioned)"]
-  n8["DPO training (beta ≈ 0.1)"]
+  n8["DPO training (TRL default beta = 0.1)"]
   n9["Eval vs SFT model"]
   n1 --> n2
   n2 --> n3
@@ -4803,12 +4802,12 @@ Start from a supervised fine-tuned model; train DPO on its own samples.
 ### 43.5 Step by Step
 
 1. Define what “better” means: helpful, correct, safe, concise, style; write rubric with examples
-2. Collect 5K-50K representative prompts, including hard, safety and multilingual cases
+2. Collect representative prompts, including hard, safety, and multilingual cases
 3. Fine-tune a base model with SFT first; use it as the policy and the reference
 4. Sample 4-8 answers per prompt at varied temperature; select pairs with visible differences
 5. Rate pairs with trained annotators; double-label 10-20% to measure agreement; allow ties
 6. Filter: remove ties and low-agreement pairs, deduplicate, balance length and topic
-7. Train DPO with a small learning rate (about 5e-7 to 5e-6 for full tuning) and beta around 0.1
+7. Train DPO with TRL's `DPOConfig` defaults, `beta=0.1` and `learning_rate=1e-6`. The PEFT guide uses about `5e-7` for full tuning and about `5e-6` with LoRA
 8. Evaluate with held-out human or judged comparisons, safety tests and regression checks; refresh with on-policy data
 
 AI Engineering Notebook | 149 / 179
@@ -4821,7 +4820,7 @@ Prompt: “Explain our refund policy to a customer.” The model writes 4 answer
 
 ### 43.7 Numbers & Metrics
 
-- Typical size: 5K-50K pairs; quality matters more than count
+- Quality matters more than pair count
 - Annotator agreement target: ≥ 75% on non-tie pairs
 - Chosen/rejected length ratio close to 1 to avoid length bias
 - Success: win rate over the SFT model above 55-60% with unchanged safety and accuracy
@@ -4887,8 +4886,8 @@ AI Engineering Notebook | 152 / 179
 flowchart TD
   base["Base model (frozen)"]
   lora["LoRA adapter (trainable)"]
-  dom["Domain data (80-90%)"]
-  gen["General replay data (10-20%)"]
+  dom["Domain data (majority)"]
+  gen["General replay data (minority)"]
   lr["Low LR + early stopping"]
   ck["Checkpoints"]
   de["Domain eval"]
@@ -4919,8 +4918,8 @@ AI Engineering Notebook | 153 / 179
 1. Write the regression suite first: general knowledge, instruction following, coding, languages, safety
 2. Record base-model scores on it as the reference
 3. Use LoRA or QLoRA with a moderate rank (8-32) instead of full tuning where possible
-4. Mix 10-20% general instruction data (or the model's own outputs) with domain data
-5. Use a low learning rate (about 1e-4 to 2e-4 for LoRA, 1e-5 or lower for full) and 1-3 epochs
+4. Mix a minority of general instruction data (or the model's own outputs) into the domain data
+5. TRL's `SFTConfig` learning rate defaults to `2e-5`. For LoRA the SFT page suggests about `1e-4`, and the PEFT guide uses `2e-4`. Train 1-3 epochs
 6. Evaluate every N steps on domain and general sets; stop when general scores fall below a limit
 7. If needed, merge or interpolate the tuned weights with the base (weight averaging) or lower the adapter scale
 8. Re-run safety tests; ship with the adapter version and the eval report
@@ -4931,9 +4930,9 @@ A legal-contract model reaches 78% on contract questions, up from 52%, but its c
 
 ### 44.7 Numbers & Metrics
 
-- Replay share 10-20% of each batch is a common starting point
-- LoRA trains about 0.1-1% of parameters; full tuning updates 100%
-- Accept a general-benchmark drop of at most 1-3 points; set this limit before training
+- Start with a minority of general replay in each batch, then measure the general-score drop
+- LoRA trains a small fraction of the weights; compute it from rank and target modules. Full tuning updates every weight
+- Set the largest general-score drop you will accept before training, and stop when a checkpoint crosses it
 - 1-3 epochs; more epochs on small data mostly increases forgetting and overfitting
 
 AI Engineering Notebook | 154 / 179
@@ -4956,7 +4955,7 @@ AI Engineering Notebook | 154 / 179
 
 ### 44.10 Interview Answer (30 sec)
 
-Use LoRA or low-LR tuning, mix 10-20% general replay data into domain data, train few epochs, evaluate domain and general suites at every checkpoint, stop at the limit, and merge with the base weights if needed.
+Use LoRA or low-LR tuning, mix a minority of general replay data into domain data, train few epochs, evaluate domain and general suites at every checkpoint, stop at the limit you set, and merge with the base weights if needed.
 
 — end of page 44 —
 
@@ -4985,7 +4984,7 @@ Fine-Tuning · Methods
 
 ### 45.3 Explained Properly
 
-Memory during training has three big parts: weights, gradients and optimizer states, plus activations. Full tuning with Adam in mixed precision needs about 16 bytes per parameter, so a 7B model needs about 110 GB before activations. That is several large GPUs. LoRA freezes the weights, so there are no gradients or optimizer states for them; only the small adapter matrices are trained. The 7B base in 16-bit still takes about 14 GB. QLoRA stores the frozen base in 4 bits (about 4-5 GB for 7B), which fits on a 24 GB card and allows even 30-70B models on one large GPU, with a small quality cost that is usually minor. LoRA weights can be merged into the base for no extra inference cost, while classic adapter layers stay in the forward path and add a little latency.
+Memory during training has three big parts: weights, gradients and optimizer states, plus activations. Hugging Face's training-memory guide puts full Adam mixed precision at about 18 bytes per parameter before activations: 6 for the fp16 weight plus its fp32 master copy, 8 for Adam's two states, and 4 for fp32 gradients. A 7B model is 126 GB of that. 8-bit Adam stores those states in 2 bytes instead of 8. LoRA freezes the base, so gradients and optimizer states exist only for the small matrices. The 7B base in bf16 is 14 GB. QLoRA stores the frozen base in 4-bit NF4, about 0.5 bytes per parameter before scale metadata (about 3.5 GB for 7B), and the forward pass dequantizes to bf16. bitsandbytes nested quantization saves about another 0.4 bits per parameter. PEFT's quantization guide still cites a 65B QLoRA fit on one 48 GB GPU; activations depend on sequence length and batch size, so measure the step. LoRA weights can be merged into the base for no extra inference cost, while classic adapter layers stay in the forward path and add a little latency.
 
 AI Engineering Notebook | 156 / 179
 
@@ -4996,10 +4995,10 @@ AI Engineering Notebook | 156 / 179
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 240, "htmlLabels": true, "nodeSpacing": 12, "rankSpacing": 18, "padding": 6}}}%%
 flowchart TD
-  n1["Full: all weights + grads + Adam<br/>≈ 16 bytes / param"]
-  n2["LoRfrozen 16-bit base + small<br/>matrices<br/>≈ 2 bytes / param + tiny"]
-  n3["QLoRfrozen 4-bit base + LoRA<br/>≈ 0.5-0.7 bytes / param + tiny"]
-  n4["Adapters: frozen base + bottleneck<br/>layers<br/>≈ 2 bytes / param + small"]
+  n1["Full: weights + grads + Adam<br/>≈ 18 bytes / param"]
+  n2["LoRA: frozen bf16 base + small<br/>matrices<br/>≈ 2 bytes / param + tiny"]
+  n3["QLoRA: frozen 4-bit base + LoRA<br/>≈ 0.5 bytes / param before scales"]
+  n4["Adapters: frozen bf16 base + bottleneck<br/>layers<br/>≈ 2 bytes / param + small"]
   n1 ~~~ n2
   n2 ~~~ n3
   n3 ~~~ n4
@@ -5009,14 +5008,14 @@ Approximate memory per base parameter during training, before activations.
 
 ✎ Walk through the diagram:
 
-1. Full: every weight has a gradient and two optimizer values, so memory is roughly 8 times the model size.
+1. Full: every weight has an fp32 master copy, an fp32 gradient, and two Adam states, about 18 bytes per parameter before activations.
 2. LoRA and adapters: only the small new parts need gradients, so memory is close to the cost of holding the base model.
-3. QLoRshrinks the frozen base to 4 bits, so even the base weights cost little; computation still happens in higher precision.
+3. QLoRA shrinks the frozen base to 4 bits, so the base weights cost little; the forward pass still computes in bf16.
 
 ### 45.5 Step by Step
 
 1. State the budget: GPU count and memory, time, dataset size, quality target
-2. Start with QLoRA or LoRA (rank 16, alpha 32, all linear layers) on a 7B-8B model
+2. Start with QLoRA or LoRA on a 7B-8B model. TRL's LoRA defaults are r=16 and α=32 with `target_modules="all-linear"`; PEFT's `LoraConfig` defaults are r=8 and α=8
 3. Use gradient checkpointing, small micro-batches with accumulation and sequence packing to save memory
 4. Train 1-3 epochs on 5K-50K examples; compare against the base on a held-out set
 5. If quality is short, raise the rank, add target layers, improve data, or move from QLoRA to LoRA
@@ -5030,14 +5029,14 @@ AI Engineering Notebook | 157 / 179
 
 ### 45.6 Worked Example
 
-A team has one 24 GB GPU and wants a support model on Llama-class 8B. Full tuning needs about 130 GB and cannot run. QLoRA fits in about 14-18 GB with batch size 4 and gradient checkpointing, and finishes 20K examples in a few hours. It reaches 95% of the quality of full tuning on their test set.
+A team has one 24 GB GPU and wants a support model on a Llama-class 8B. Full Adam mixed precision is about 144 GB before activations and cannot run. QLoRA keeps the frozen base near 4 GB before scales; whether the step fits depends on sequence length, batch size, and gradient checkpointing. Judge it on the held-out set.
 
 ### 45.7 Numbers & Metrics
 
-- 7B: full ≈ 110-130 GB; LoRA ≈ 16-20 GB; QLoRA ≈ 8-12 GB (plus activations)
-- LoRA trains about 0.1-1% of parameters; adapter file ≈ 20-200 MB
-- QLoRA is typically within about 1-2 points of 16-bit LoRA on many benchmarks
-- QLoRA is somewhat slower per step than LoRA due to dequantization
+- 7B, before activations: full Adam mixed precision is 126 GB; the bf16 base alone is 14 GB; packed 4-bit is about 3.5 GB before scale metadata
+- LoRA trains a small fraction of the weights; size the adapter file from rank and target modules
+- Measure the training step. Activations depend on sequence length and batch size
+- QLoRA is slower per step than bf16 LoRA because it dequantizes during the forward pass
 
 ### 45.8 Pitfalls & Fixes
 
@@ -5050,7 +5049,7 @@ A team has one 24 GB GPU and wants a support model on Llama-class 8B. Full tunin
 ### 45.9 Trade-offs
 
 - Full tuning: highest ceiling, highest cost and largest artifacts
-- LoRgood quality, mergeable, cheap; QLoRcheapest, slightly slower and less precise
+- LoRA: good quality, mergeable, cheap; QLoRA: cheapest base, slightly slower and less precise
 - Adapters: modular but add latency; LoRA is usually preferred for serving
 
 ### 45.10 Interview Answer (30 sec)
@@ -5087,7 +5086,7 @@ LLMOps · Serving
 
 ### 46.3 Explained Properly
 
-An LLM server is limited by GPU memory and by how many tokens it can generate per second. Continuous batching adds new requests into the running batch, which keeps the GPU busy. The KV cache stores attention data for every active request, so when it is full, new requests must wait. That is why queue length and cache usage are better scaling signals than CPU. Starting a new GPU replica can take minutes because the model weights must load, so scale up early, keep a small warm pool, and scale down slowly. A router in front sends each request to the replica with the least outstanding work. All of it is watched with GPU, engine and request metrics, and tested against a latency target.
+An LLM server is limited by GPU memory and by how many tokens it can generate per second. Continuous batching adds new requests into the running batch, which keeps the GPU busy. The KV cache stores attention data for every active request, so when it is full, new requests must wait. That is why queue length and cache usage are better scaling signals than CPU. Starting a new GPU replica can take minutes because the model weights must load, so scale up early, keep a small warm pool, and scale down slowly. A router in front sends each request to the replica with the least outstanding work. vLLM's automatic prefix caching reuses a shared prompt prefix on a replica; a cache salt keeps one tenant's prefix from matching another's. All of it is watched with GPU, engine and request metrics, and tested against a latency target.
 
 AI Engineering Notebook | 160 / 179
 
@@ -5132,7 +5131,7 @@ AI Engineering Notebook | 161 / 179
 ### 46.5 Step by Step
 
 1. Set SLOs: time to first token p95, per-token latency, availability, max queue wait
-2. Choose the engine and the checkpoint together: model, precision (FP8 first, 4-bit if memory-bound), and tensor parallelism if one GPU is not enough. Confirm that engine can run that checkpoint natively
+2. Choose the engine and the checkpoint together. vLLM's compressor guide recommends FP8 (W8A8) on Hopper, FP4 on Blackwell (FP8 is the alternative there), and weight-only 4-bit on Ampere. Use tensor parallelism if one GPU is not enough. Confirm that engine can run that checkpoint natively
 3. Load test to learn per-replica capacity: max concurrent requests within the SLO
 4. Deploy on Kubernetes with GPU node pools; cache model weights on fast local or shared storage
 5. Autoscale (KEDA/HPA) on queue depth, running requests or KV-cache use; scale up fast, down slowly; keep 1-2 warm replicas
@@ -5142,14 +5141,14 @@ AI Engineering Notebook | 161 / 179
 
 ### 46.6 Worked Example
 
-At 9 am traffic triples. The queue on each replica rises above 8 waiting requests, so KEDA adds 4 replicas; because the weights are cached on local disk they are ready in about 2 minutes. During those 2 minutes the warm pool and a queue limit keep p95 first-token time under 1.5 s. At night the replicas scale down one by one after 10 quiet minutes.
+At 9 am traffic triples. The queue on each replica rises, so the autoscaler adds replicas; because the weights are cached on local disk they do not wait on a download. The warm pool and a queue limit cover that startup. At night the replicas scale down after a quiet period.
 
 ### 46.7 Numbers & Metrics
 
-- Model load time: 1-5 minutes for 7B-70B depending on storage and size
-- Target GPU utilization 60-80% at peak; above that, latency rises quickly
-- Capacity example: one replica sustains ~40 concurrent streams within the SLO; 7,000 streams need ~175 replicas
-- Scale-up trigger: queue wait over 1 s or KV cache above 85%
+- Model load takes minutes; cache the weights so a new replica does not download them
+- Hold utilization high enough to use the GPU and low enough that queue time stays inside the SLO
+- Capacity is concurrent streams per replica inside the SLO; replicas needed ≈ demand ÷ that number
+- Scale up on queue wait and KV-cache use; pick the thresholds from the load test
 
 AI Engineering Notebook | 162 / 179
 
@@ -5258,10 +5257,10 @@ After a prompt update the dashboard shows average output tokens up from 220 to 4
 
 ### 47.7 Numbers & Metrics
 
-- Cost per request = (input tokens × input price) + (output tokens × output price)
+- Cost per request uses the provider's current prices for uncached input, cached input, and output. Cached tokens are a subset of input tokens, not a second full count
 - Targets: TTFT p95 < 1-2 s; error rate < 0.5%; cache hit rate tracked
 - Alert if daily spend is > 130% of the 7-day average or one tenant exceeds budget
-- Keep traces for 7-30 days and aggregate metrics for 13 months
+- Keep traces for days to weeks, and aggregate metrics for long enough to see trends
 
 AI Engineering Notebook | 166 / 179
 
@@ -5355,7 +5354,7 @@ AI Engineering Notebook | 169 / 179
 
 ### 48.5 Step by Step
 
-1. Move all prompts into versioned files with ids and metadatmodel, temperature, schema, owner
+1. Move all prompts into versioned files with ids and metadata: model, temperature, schema, owner
 2. Build a test set of 100-500 cases from real traffic, including edge cases and past failures
 3. Write deterministic checks: schema validity, length, required or forbidden content, tool-call format
 4. Add quality scoring: exact or fuzzy match where possible, LLM-judge rubric where not (calibrated on human labels)
@@ -5483,9 +5482,9 @@ Tenant A and tenant B both ask “What is our travel policy?”. Search runs in 
 ### 49.7 Numbers & Metrics
 
 - Target: 0 cross-tenant reads in tests and in production audits
-- Deletion SLA example: within 30 days including backups; hot data within 24 hours
+- Set a deletion SLA that covers hot data, vectors, caches, logs, and backups, and prove it with a deletion report
 - Quota example: 60 requests/min and 2M tokens/day per standard tenant
-- Per-tenant namespaces work well up to thousands of tenants; beyond that, use shared index with mandatory filters
+- Use a namespace per tenant until the index has too many of them; then use one index with a mandatory tenant filter
 
 AI Engineering Notebook | 174 / 179
 
