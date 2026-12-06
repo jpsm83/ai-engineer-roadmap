@@ -79,7 +79,7 @@ There is too little clean text, and the text you do have is a biased slice of th
 
 - Crawls are noisy: boilerplate, religious text, and copied English. Cleaning can delete the language by accident.
 - Many Indian languages are morphologically rich, so one lemma has many surface forms and a fixed vocabulary covers fewer words.
-- Scripts differ (Devanagari, Tamil, Telugu, Bengali, Perso-Arabic for Urdu). An English tokenizer spends the context window on bytes. Measured on FLORES-200, GPT-4’s `cl100k_base` used about 8× as many tokens as English across ten Indian languages, and about 13× on Malayalam.
+- Scripts differ (Devanagari, Tamil, Telugu, Bengali, Perso-Arabic for Urdu). An English tokenizer spends the context window on bytes.
 - Spoken language, dialect, and romanized spelling diverge from the formal text the model sees.
 - In a joint training mix, the large languages win. Related-language transfer helps (Hindi toward Bhojpuri) and can also overwrite the smaller language.
 - Instruction and preference data are scarcer than raw text, so the model stays a weak follower in that language even after pretraining.
@@ -90,7 +90,7 @@ There is too little clean text, and the text you do have is a biased slice of th
 **Question: What is tokenization, and how does it affect Indian languages and code-mixed text?**
 **Tokenization** cuts text into the integer ids the model embeds. Modern LLMs use subwords: **byte-pair encoding (BPE)** or **Unigram**, often via SentencePiece. A word can be one token or many. **Fertility** is tokens per word (or per byte). Higher fertility means less text fits in the context window, higher cost, and a harder prediction problem, because the model must reassemble a word it never saw whole.
 
-English-heavy BPE merges fail on Indic scripts, so characters fall through to single bytes. Dravidian scripts are hit hardest. Code-mixed text is worse in a second way: a line like “meeting ki timings cheppu” mixes English with Telugu words and often with Telugu script in the same sentence. A tokenizer trained on only one of those will fragment the other. Train the vocabulary on native, romanized, and code-mixed text, then compare bytes-per-token per language before you spend a pretraining run. Unigram tends to need slightly fewer tokens than BPE on Indic text. A bigger vocabulary lowers fertility and raises the cost of the embedding and output matrices.
+English-heavy BPE merges fail on Indic scripts, so characters fall through to single bytes. Dravidian scripts are hit hardest. Code-mixed text is worse in a second way: a line like “meeting ki timings cheppu” mixes English with Telugu words and often with Telugu script in the same sentence. A tokenizer trained on only one of those will fragment the other. Train the vocabulary on native, romanized, and code-mixed text, then compare bytes-per-token per language before you spend a pretraining run. A bigger vocabulary lowers fertility and raises the cost of the embedding and output matrices.
 
 ### Pre-training, SFT, and RLHF
 
@@ -117,7 +117,7 @@ flowchart LR
 **Question: How would you fine-tune an open-source LLM using LoRA or QLoRA?**
 Freeze the base weights and train a low-rank update. **LoRA** writes a pretrained matrix as `W = W₀ + (α / r) B A`, with `B` shaped `d × r`, `A` shaped `r × k`, and rank `r` much smaller than `d` or `k`. `A` starts random and `B` starts at zero, so training begins at the original model. The original paper adapted attention projections, often `W_q` and `W_v`. A small `r` (8 to 64) is the usual starting point. After training you can add `BA` into `W₀` and serve with no extra latency.
 
-**QLoRA** does the same on a base that is stored in **4-bit NormalFloat (NF4)** and computed in bfloat16. Only the LoRA weights get gradients. **Double quantization** also compresses the quantization scales (the FP32 scales become FP8), which cuts the scale overhead from about 0.5 bits per parameter to about 0.13. **Paged optimizers** move optimizer state to CPU when a gradient-checkpointing spike would otherwise run out of GPU memory. The QLoRA setup puts adapters on all linear layers. NF4 with double quantization matched 16-bit LoRA on the paper’s MMLU runs, which is the reason to prefer it over plain FP4.
+**QLoRA** does the same on a base that is stored in **4-bit NormalFloat (NF4)** and computed in bfloat16. Only the LoRA weights get gradients. **Double quantization** also compresses the quantization scales (the FP32 scales become FP8). For a block size of 64, that cuts the scale overhead from 0.5 bits per parameter to 0.127. **Paged optimizers** move optimizer state to CPU when a gradient-checkpointing spike would otherwise run out of GPU memory. The QLoRA setup puts adapters on all linear layers. On the paper’s MMLU runs, NF4 with double quantization matched 16-bit LoRA, while FP4 lagged that baseline.
 
 Practical loop: pick a base with a license you can ship, format instructions as the model’s chat template, train with a parameter-efficient library, evaluate on a held-out set in every target language, and save the adapter separately so you can swap tasks without duplicating the base.
 
@@ -144,7 +144,7 @@ Report the worst language next to the average. That is the number that decides w
 **Question: What is the architecture of an automatic speech recognition (ASR) system?**
 **ASR** maps a waveform to text. The classical stack is features, then an acoustic model, then a decoder with a pronunciation lexicon and a language model. Production systems are now end-to-end: the network emits text directly.
 
-A current reference is Whisper. Audio is resampled to 16 kHz, cut into 30-second windows, and turned into an 80-bin log-Mel spectrogram (25 ms window, 10 ms hop). A Transformer **encoder** reads that spectrogram. A Transformer **decoder** generates text tokens one by one, conditioned on the encoder through cross-attention. The decoder also receives a task and language token, so the same model can transcribe or translate.
+A current reference is Whisper. Audio is resampled to 16 kHz, cut into 30-second windows, and turned into a log-Mel spectrogram (25 ms window, 10 ms hop). The original checkpoints use 80 mel bins. large-v3 uses 128. A Transformer **encoder** reads that spectrogram. A Transformer **decoder** generates text tokens one by one, conditioned on the encoder through cross-attention. The decoder also receives a task and language token, so the same model can transcribe or translate.
 
 Two other end-to-end losses matter in interviews:
 
@@ -298,7 +298,7 @@ Split the system if the product needs retrieval or tools. The model server gener
 **Question: What are batching, continuous batching, and KV caching?**
 **Batching** runs several requests in one forward pass so the GPU’s matrix units stay busy. A **static** batch waits until it is full, pads every sequence to the longest one, and cannot emit a finished request until the whole batch finishes. Padding and stragglers waste the card.
 
-**Continuous batching** (iteration-level scheduling) rebuilds the batch every decode step. A finished request leaves. A queued request joins. Sequences are not padded out to a shared length. This is the default in vLLM and TensorRT-LLM.
+**Continuous batching** (iteration-level scheduling) rebuilds the batch every decode step. A finished request leaves. A queued request joins. Sequences are not padded out to a shared length. vLLM schedules this way. TensorRT-LLM calls it in-flight batching, and treats static batching as a legacy mode.
 
 The **KV cache** stores the key and value vectors of tokens already computed, for every layer and head. The next token attends to that cache and appends one new pair. Decode then costs one token of compute instead of the whole prefix. The cache is the memory that grows with `batch × layers × heads × sequence × bytes`. Prefill (the prompt) is compute-bound. Decode is memory-bandwidth-bound, because the chip reloads the weights and the cache to emit one token.
 
@@ -380,7 +380,7 @@ Cloud runs a large model on GPUs you operate. On-device runs a small model on th
 
 | | Cloud | On device |
 | --- | --- | --- |
-| Model size | Frontier models, tools, retrieval | Models that fit RAM and a latency budget, often 1B–8B, quantized |
+| Model size | Frontier models, tools, retrieval | Models that fit RAM and a latency budget, quantized |
 | Latency | Network round trip plus queue, then fast tokens | No network. Slow if the model is too big for the chip |
 | Privacy | Audio and text leave the device unless you redact | Stays on device. Required for some enterprises |
 | Cost | Pay per GPU-hour or per token. Idle capacity costs money | Pay in hardware, battery, and heat. Marginal request is free |
