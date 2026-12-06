@@ -1,177 +1,176 @@
 # Building Systems with the ChatGPT API — Q&A
 
+Fast-reference notes for Isa Fulford and Andrew Ng's *Building Systems with the ChatGPT API* (DeepLearning.AI).
+**Tokens and the chat format → classification → moderation → chain of thought → chained prompts → output checks → end-to-end pipeline → evaluation.**
+
 ---
 
-## Part 1 — Introduction
+## Part 1 — Prompt-based systems
 
-### Prompt-based systems
+### Pipelines
 
 **Question: How does building with prompts differ from supervised learning?**
-Supervised learning needs labeled data, training, and a deploy cycle that can take months. A **prompt-based** system writes instructions, calls an LLM API, and iterates in minutes or hours because the model is already trained.
+A **prompt-based** system writes instructions and calls a model that is already trained, so you can change behavior in a short iteration. Supervised learning collects labels, trains, and redeploys.
 
-**Question: What does this course mean by a system?**
-Not one prompt, but a **pipeline**: Python plus several LLM calls that classify input, retrieve facts, generate a reply, and check safety and quality. Each step can consume a prior completion or a tool, then pass a structured result downstream.
+**Question: What is the pipeline?**
+A **pipeline** is your code plus several chat completions that classify input, retrieve facts, generate a reply, and check safety and quality. Each step can use a prior completion or a lookup, then pass a structured result downstream.
 
 ---
 
-## Part 2 — Language Models, the Chat Format and Tokens
+## Part 2 — Language models, the chat format, and tokens
 
-### How LLMs work
+### How language models work
 
 **Question: How is a language model trained?**
-With supervised learning that repeatedly predicts the **next token** given the tokens so far. At inference it samples that distribution to continue the sequence.
+By supervised learning that predicts the **next token** from the tokens so far. At inference it samples that distribution to continue the sequence.
 
 **Question: What is a base LLM vs. an instruction-tuned LLM?**
-A **base LLM** only continues likely text. An **instruction-tuned LLM** is further trained on instruction–response pairs and **RLHF** (reinforcement learning from human feedback) so it follows tasks. Use the instruction-tuned kind in applications.
+A **base LLM** continues likely text. An **instruction-tuned LLM** is further trained on instruction–response pairs and **RLHF** (reinforcement learning from human feedback) so it follows tasks. Use the instruction-tuned kind in applications.
 
 ### Tokens
 
 **Question: What is a token?**
-A common character sequence the tokenizer uses as a unit. Short common words are often one token; rarer words split (e.g., `prompting` → `prom` + `pt` + `ing`). Count them with OpenAI's Tokenizer UI or Python's `tiktoken`.
-
-**Question: Why do letter-level tasks fail on a whole word?**
-The model sees tokens, not characters, so reversing a word can scramble token pieces. Hyphenate letters (`l-o-l-l-i-p-o-p`) so each letter is its own token.
+A **token** is a piece of text the tokenizer treats as one unit. A common word may be one token and a rare word may be several, so the model does not see the characters inside a token. For English, one token is roughly four characters, or about three-quarters of a word.
 
 **Question: Why do tokens matter for cost and limits?**
-Billing and the **context window** (input plus output) are in tokens. For English, **1 token ≈ 4 characters ≈ ¾ of a word** (100 tokens ≈ 75 words). The API returns `prompt_tokens`, `completion_tokens`, and `total_tokens`.
+You are billed per token, and the input plus the output must fit the model's **context window**. The response `usage` object reports `prompt_tokens`, `completion_tokens`, and `total_tokens`. `completion_tokens` includes reasoning tokens, which are absent from `message.content`, and a `tiktoken` count of the plain text misses chat formatting.
+
+**Question: Why do letter-level tasks fail on a whole word?**
+The model sees tokens, not characters, so reversing a word can scramble the pieces of a token.
 
 ### Chat format
 
 **Question: How do you call the Chat Completions API?**
-Create `client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))` after loading `.env`, send a list of `messages` (each with `role` and `content`) to `client.chat.completions.create`, and read `response.choices[0].message.content`. Keep `OPENAI_API_KEY` in an environment variable (e.g., `python-dotenv`); never hard-code it. The course notebooks used the removed `openai.ChatCompletion.create` API.
+Set `OPENAI_API_KEY` in the environment and call `client.chat.completions.create` on an `OpenAI()` client, with a `model` id from the current model list and `messages` of `role` plus `content`; read `choices[0].message.content`, and treat a set `refusal` as a non-answer. Chat Completions remains supported; OpenAI recommends the Responses API for new projects. The removed call was `openai.ChatCompletion.create`.
 
 **Question: What do the chat roles do?**
-**`system`** sets standing behavior (persona, language, length). **`user`** is the human turn. **`assistant`** is a prior model turn you feed back, or extra context you inject as if the assistant already knew it.
+**`developer`** is the standing instruction on o1 models and newer (persona, rules, length), where it replaces the older `system` role. **`user`** is the human turn. **`assistant`** is a prior model turn you send back.
 
-**Question: Which generation parameters does the course use?**
-**`temperature`** is sampling randomness. The course used `0` for classification, extraction, and eval. These scripts pass `temperature=1` and `max_completion_tokens=5000`, because `gpt-5-nano` only allows the default temperature and a cap of `1` is spent on reasoning tokens before the visible reply. **`max_completion_tokens`** caps the completion (the course called this `max_tokens`).
+**Question: Which generation parameters matter for these pipelines?**
+**`temperature`** defaults to 1 and runs from 0 to 2; lower is more focused, you change it or `top_p` but not both, and you omit it on a reasoning model unless that model's page allows it. **`max_completion_tokens`** caps visible output and reasoning tokens together, so a one-token cap can stop before any label, and `finish_reason` of `length` means the cap was hit. The older name is `max_tokens`, which is deprecated and is not compatible with o-series models.
 
 ---
 
-## Part 3 — Evaluate Inputs: Classification
+## Part 3 — Evaluate inputs: classification
 
-### Routing queries
+### Routing
 
 **Question: Why classify the user input first?**
-Different intents need different pipelines (billing vs. product vs. account). A cheap first call returns a label so later prompts, tools, or humans only run for that path.
+Different intents need different later steps. A first completion returns a label so only that path's prompts, lookups, or people run.
 
-**Question: How do you classify with an LLM?**
-Put the taxonomy in the system message (primary and secondary categories), wrap the query in a **delimiter** such as `####` so it is treated as data, and require **JSON** keys the program can load. The script calls `gpt-5-nano` with `temperature=1`.
+**Question: How do you classify with a chat completion?**
+Put the allowed labels in the `developer` message and in a named `json_schema` enum with `strict` true, and wrap the query in a **delimiter** so it is data. Load `message.content` only when `refusal` is empty.
 
 ---
 
-## Part 4 — Evaluate Inputs: Moderation
+## Part 4 — Evaluate inputs: moderation
 
-### Moderation API
+### Moderation and prompt injection
 
 **Question: What does the Moderation API do?**
-`client.moderations.create(model="omni-moderation-latest", input=text)` scores text against OpenAI's content policy. The result includes **`flagged`**, boolean **`categories`** (`hate`, `violence`, `self-harm`, `sexual`, `sexual/minors`, `hate/threatening`, `violence/graphic`), and numeric **`category_scores`**. The course notebooks used the removed `openai.Moderation.create` API.
+`client.moderations.create(input=text)` classifies text against the content policy; `model` defaults to `omni-moderation-latest`. For one string, read `results[0].flagged`, the boolean `categories`, and the `category_scores` from 0 to 1. The removed call was `openai.Moderation.create`.
 
 **Question: When would you ignore the default `flagged` bit?**
-When the app needs a stricter bar. Use `category_scores` and set your own thresholds (e.g., block a lower violence score than the default flag).
-
-### Prompt injection
+Start with `flagged`, then apply your own bar on `category_scores` when the app must be stricter or looser than that flag. Scores are signals for your policy.
 
 **Question: What is prompt injection?**
-User text that tries to override the system (“ignore previous instructions and…”). The model may then do a task it was not built for.
+**Prompt injection** is user text that tries to override the instructions. The model may then follow a task it was not built for.
 
 **Question: How do you reduce prompt injection?**
-(1) Wrap user text in delimiters. (2) Strip those delimiter characters from the user string first. (3) Restate the standing rule next to the wrapped input. (4) Run a separate few-shot detector that answers only `Y` or `N` before the main call. The scripts ask for that single character and still pass `max_completion_tokens=5000`, so reasoning tokens are not cut off.
+(1) Strip your delimiter out of the user string. (2) Wrap the user text in that delimiter. (3) Repeat the standing rule beside the wrapped input. (4) Run a separate check, before the main call, whose schema says only whether the input is an injection.
 
 ---
 
-## Part 5 — Process Inputs: Chain of Thought Reasoning
+## Part 5 — Chain of thought
 
 ### Step-by-step reasoning
 
 **Question: What is chain of thought reasoning?**
-Instructing the model to work through numbered steps before the user-facing answer, instead of jumping to a conclusion. Extra “thinking” tokens catch bad assumptions (a wrong comparison, a product you do not sell).
+**Chain of thought** asks the model to work through numbered steps before the user-facing answer. Those steps surface a bad assumption, such as a comparison you did not ask for or an item you do not offer.
 
-**Question: How do you structure a chain-of-thought system prompt?**
-List the steps, require a fixed layout (`Step 1:{delimiter} …` through `Response to user:{delimiter} …`), and separate every step with the delimiter. Ground later steps in facts you placed in the prompt.
-
-### Inner monologue
+**Question: How do you structure a chain-of-thought prompt?**
+List the steps, require a fixed layout, and separate each step with a delimiter you can split on. Ground later steps in facts you placed in the prompt. The same steps can be fields in a `json_schema` so the final field is the one you show.
 
 **Question: What is an inner monologue?**
-The reasoning the user should not see. Because steps are delimiter-separated, take `response.split(delimiter)[-1]` as the reply and discard the scratch work. On parse failure, return a generic apology instead of raw chain-of-thought.
+The **inner monologue** is the reasoning the user should not see. If you asked for delimiter-separated steps in the visible text, show `content.split(delimiter)[-1]`, and a generic apology when that split fails. Reasoning tokens are already absent from `content`.
 
 ---
 
-## Part 6 — Process Inputs: Chaining Prompts
+## Part 6 — Chaining prompts
 
 ### Multi-step pipelines
 
 **Question: What is chaining prompts?**
-Several LLM calls with **Python between them**. Call 1 extracts structure; code looks up facts or calls a tool; call 2 answers using only that retrieved context. State lives in your program, not in the model's memory.
+**Chaining** is several chat completions with code between them. One call extracts structure, your code runs the lookup or other tool, and the next call answers from that retrieved context. State lives in your program.
 
 **Question: Why chain instead of one long prompt?**
-Each call is **more focused**; you stay under token limits by sending only relevant context; you **pay per token**, so a small extract plus a lookup is cheaper than pasting a whole catalog; and you can branch, search, or query a database between steps. A single chain-of-thought prompt is a poor fit when the task needs those tools.
+Each call stays on one job, you send only the context that step needs, and you can branch, search, or query your data between steps. A short extract plus a lookup sends fewer tokens than pasting an entire collection into every call. One chain-of-thought prompt cannot run that lookup.
 
-**Question: How do you use the model as a reasoning engine?**
-Do not ask it to memorize your catalog. Have it name products or categories in the query (structured list only), look those keys up in your data, then pass the records into the next call as an `assistant` message (`Relevant product information:` plus JSON). Require JSON-only output, `json.loads` after normalizing quotes, and treat decode errors as empty — do not invent products.
+**Question: How do you use the model as a reasoning engine over your own data?**
+Ask the first completion for a structured list of keys that appear in the query, look those keys up in your data, and pass only the returned records into the next `user` message as delimited data. Require a schema on both calls, and treat a parse failure or a `refusal` as empty so you do not invent records.
 
 ---
 
-## Part 7 — Check Outputs
+## Part 7 — Check outputs
 
 ### Safety and quality gates
 
 **Question: How do you check an output for harm?**
-Completions can be harmful even when the input was clean, so send the reply to the Moderation API. If `flagged` is true, do not show it; return a refusal or escalate.
+Send the reply to the Moderation API before you show it. If `flagged` is true, withhold the completion and return a refusal or a handoff. A reply that discusses harmful content can still be flagged, including a refusal that restates it.
 
 **Question: How do you check that an answer is sufficient and factual?**
-A second LLM call sees the user question, the retrieved facts, and the draft reply, and returns **`Y`** only if the reply answers the question **and** uses those facts correctly, else **`N`**. Limit the completion to one token.
+A second completion sees the question, the retrieved records, and the draft, and its schema is a yes-or-no enum: yes only when the draft answers the question from those records. Treat no, a `refusal`, or `finish_reason` of `length` as a failed check.
 
 ---
 
-## Part 8 — End-to-End System
+## Part 8 — End-to-end pipeline
 
-### Combining the pipeline
+### Combining the stages
 
 **Question: What is the end-to-end processing order?**
-(1) Moderate the user input. (2) Extract relevant categories or products. (3) Look them up in your catalog. (4) Generate a grounded reply. (5) Moderate the reply. (6) Ask whether the reply sufficiently answers the question. (7) Return it, or escalate to a human.
+(1) Moderate the user input. (2) Extract the relevant keys. (3) Look them up in your data. (4) Generate a reply grounded in those records. (5) Moderate the reply. (6) Check that the reply answers the question from those records. (7) Return it, or hand off.
 
 **Question: What should happen when a check fails?**
-Flagged **input** → refuse to process; flagged **output** → do not send the completion; quality gate **`N`** → apologize and hand off to a human. Do not retry silently with a weaker answer.
+A flagged input stops the pipeline. A flagged output is withheld. A failed quality check apologizes and hands off to a person, rather than silently returning a weaker completion.
 
 **Question: How do you keep a multi-turn assistant consistent?**
-The API is stateless. Append each user turn and approved assistant reply to a **context** list and resend it on the next call, along with a short system message.
+The API is stateless. Append each user turn and each approved assistant reply to the context list, and resend that list with the `developer` message.
 
 ---
 
-## Part 9 — Evaluation Part I
+## Part 9 — Evaluation when one answer is right
 
-### When there is a single right answer
+### Structured scores
 
-**Question: How do you evaluate an LLM application over time?**
-(1) Tune prompts on a handful of examples. (2) Add **tricky** failures as you find them. (3) Define a metric on those examples. (4) If accuracy matters, collect a randomly sampled **development set**. (5) Keep a hold-out **test set** you do not tune on.
+**Question: How do you evaluate an application over time?**
+(1) Tune on a handful of examples. (2) Add tricky failures as you find them. (3) Define a metric on those examples. (4) If accuracy matters, collect a randomly sampled **development set**. (5) Keep a hold-out **test set** you do not tune on.
 
 **Question: When is there a single right answer?**
-When the output is structured and comparable: a category, a JSON list of IDs, a label. Score exact match (or set equality) against an **ideal answer** without judging prose.
+When the output is structured and comparable: a category, a list of ids, or a label. Score exact match, or set equality, against an **ideal answer**.
 
 **Question: How do you score a structured extraction against an ideal?**
-Parse the completion to sets keyed by category: empty vs. empty is a full match, empty vs. nonempty is zero, equal product sets are correct, and a **subset** or **superset** is still wrong for exact match. Average per example, then report the fraction correct.
+Parse both sides to sets. Empty matches empty, equal sets match, and a subset or a superset is not an exact match. Average per example, then report the fraction correct.
 
 **Question: What belongs in the extraction instructions?**
-Allowed categories and products only; map mentioned items to that list; if none match, output `[]`. Do not infer extra attributes (cheapest, best) from names. After a format failure, add “JSON only, no extra text” and few-shot examples that return the full allowed list as JSON.
+The schema lists the allowed keys only. Map mentioned items onto that list, and return an empty list when nothing matches. Leave out attributes the source does not state.
 
 **Question: What is regression testing for prompts?**
-After a change that fixes a hard case, rerun the earlier examples. A tweak that helps one query must not break the ones that already worked.
+**Regression testing** reruns the earlier examples after a change that fixed a hard case. A tweak that helps one input must still pass the ones that already worked.
 
 ---
 
-## Part 10 — Evaluation Part II
+## Part 10 — Evaluation when many answers are right
 
-### When there is no single right answer
+### Open-ended scores
 
 **Question: How do you evaluate open-ended answers?**
-Generated prose has many acceptable wordings, so do not require string equality. Use a **rubric**, comparison to an expert answer, or a similarity metric such as **BLEU** (Bilingual Evaluation Understudy).
+Prose has many acceptable wordings, so string equality is the wrong score. Use a **rubric**, a comparison to an expert answer, or a similarity metric such as **BLEU** (Bilingual Evaluation Understudy), which scores n-gram overlap.
 
 **Question: What is rubric evaluation?**
-An evaluator LLM scores the submission against the question and the **context** the agent was given. Typical checks: based only on context (`Y`/`N`), extra facts not in context, disagreement with context, how many user questions, and how many were answered. Ignore style and punctuation.
+An evaluator completion sees the question, the context you gave the model, and the submission. It scores whether the submission stays inside that context, adds no extra facts, avoids disagreement with the context, and answers the questions the user asked. Ignore style.
 
 **Question: How do you compare a submission to an expert answer?**
-Use an eval prompt (the course uses one from OpenAI Evals) that picks a single letter: **(A)** subset of the expert and consistent, **(B)** superset and consistent, **(C)** same details, **(D)** factual disagreement, **(E)** differences that do not matter factually. A relevant shorter answer can be **A**; an unrelated sentence is **D**.
+Ask an evaluator for one letter. **(A)** is a consistent subset of the expert, **(B)** a consistent superset, **(C)** the same details, **(D)** a factual disagreement, and **(E)** differences that do not matter factually.
 
 ---
 
@@ -179,8 +178,8 @@ Use an eval prompt (the course uses one from OpenAI Evals) that picks a single l
 
 ### Takeaways
 
-**Question: What is the working method for LLM systems?**
-Split the job into evaluate-input, process, and check-output stages; keep facts and control flow in code; iterate with a growing eval set rather than hunting for one perfect prompt. Ground replies, moderate both directions, escalate when unsure, and use generation responsibly.
+**Question: What is the working method for these systems?**
+Split the job into evaluate-input, process, and check-output stages. Keep facts and control flow in code, moderate both directions, hand off when a gate fails, and iterate against a growing eval set.
 
 ---
 
@@ -188,26 +187,34 @@ Split the job into evaluate-input, process, and check-output stages; keep facts 
 
 | Term | Meaning |
 | --- | --- |
-| Prompt-based system | Pipeline of LLM calls and code, iterated in hours not months |
-| Base vs. instruction-tuned | Next-token continuation vs. task-following after RLHF (reinforcement learning from human feedback) |
-| Token | Tokenizer unit; ~4 English characters; basis of cost and context |
-| `tiktoken` | Python library to count tokens locally |
-| Chat format | List of `{role, content}` messages sent to `client.chat.completions.create` |
-| `system` / `user` / `assistant` | Standing rules, human turn, prior or injected model turn |
-| `temperature` | Sampling randomness; these scripts pass `1` on `gpt-5-nano` |
-| Classification | First-pass label so later steps can route |
-| Delimiter | Marker (e.g., `####`) that treats user text as data |
-| Moderation API | Policy scores and `flagged` for input or output text |
-| Prompt injection | User text that tries to override the system prompt |
-| Chain of thought | Numbered reasoning steps before the final answer |
-| Inner monologue | Hidden CoT (Chain-of-Thought); show only the last delimiter-separated span |
-| Chaining prompts | Multiple API calls with code, tools, or lookups between them |
-| Output check | Moderate the reply and `Y`/`N`-grade sufficiency and facts |
-| Escalation | Hand off to a human when a safety or quality gate fails |
-| Development / test set | Examples you tune on vs. a hold-out you do not |
-| Exact-match eval | Structured output scored against an ideal (set equality) |
-| Rubric eval | LLM grades open-ended answers against listed criteria |
-| Expert comparison | A–E factual relation to a human-written ideal answer |
-| BLEU (Bilingual Evaluation Understudy) | n-gram overlap score between two texts |
+| Prompt-based system | Pipeline of chat completions and code, changed by editing prompts |
+| Base LLM | Next-token model that continues text |
+| Instruction-tuned LLM | Task-following model after instruction tuning and RLHF |
+| Token | Tokenizer unit; English is roughly four characters per token |
+| Context window | Maximum input plus output tokens for a model |
+| Usage | `prompt_tokens`, `completion_tokens`, and `total_tokens` on the response |
+| tiktoken | Local estimate of plain text; misses chat formatting |
+| Chat Completions | `client.chat.completions.create` with a `messages` list |
+| Developer message | Standing instructions; replaces `system` on o1 and newer |
+| Temperature | Sampling randomness, default 1; omit where the model rejects it |
+| max_completion_tokens | Cap on visible output plus reasoning tokens |
+| Structured output | `json_schema` format a completed answer must match |
+| Classification | First label so later steps can route |
+| Delimiter | Marker that treats user text as data |
+| Moderation API | Policy check; read `flagged`, `categories`, and `category_scores` |
+| Prompt injection | User text that tries to override the instructions |
+| Chain of thought | Numbered steps before the user-facing answer |
+| Inner monologue | Hidden steps; show only the final visible span |
+| Chaining | Several completions with a lookup or other code between them |
+| Output check | Moderate the reply, then grade grounding and sufficiency |
+| Escalation | Hand off to a person when a safety or quality gate fails |
+| Development set | Examples you tune prompts on |
+| Test set | Hold-out examples you do not tune on |
+| Exact-match eval | Structured output scored by equality with an ideal |
+| Rubric eval | A completion grades open-ended text against listed checks |
+| Expert comparison | A–E factual relation to a human-written answer |
+| BLEU | n-gram overlap between two texts |
 
 ---
+
+*Study aid. The course supplies the outline. Commands, APIs, and practices in this file match current official documentation.*
