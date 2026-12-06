@@ -1,6 +1,6 @@
 # Embeddings & Vector Databases: The Foundation of Modern AI Search
 
-Study notes updated November 2026. They started from [Zarnappa Earnoor's post](https://www.linkedin.com/posts/zarnappa-earnoor2_embeddings-vector-databases-the-foundation-activity-7530412506717097984-PAtP) and the handwritten notes by Rahul Yadav (rahul.ai.fullstack@gmail.com). Model names, the Qdrant client, and the retrieval path below match current practice. Number lists in the examples are illustrations, not real `encode()` outputs.
+Study notes. They started from [Zarnappa Earnoor's post](https://www.linkedin.com/posts/zarnappa-earnoor2_embeddings-vector-databases-the-foundation-activity-7530412506717097984-PAtP) and the handwritten notes by Rahul Yadav. Model names, the Qdrant client, and the retrieval path below match current practice. Number lists in the examples are illustrations, not real `encode()` outputs.
 
 How do AI applications understand meaning, find relevant information, and retrieve the right context? With embeddings and vector databases.
 
@@ -64,7 +64,7 @@ Embedding works by converting input data (text, image, audio, etc.) into a dense
 
 1. **Pass the text through as written.** A transformer embedding model tokenizes for you. Lowercasing or stripping punctuation usually hurts these models. Clean only real noise, such as boilerplate and broken extraction, not the words themselves.
 2. **Call a sentence-embedding model,** not a raw BERT checkpoint. BERT is an encoder. The vector you search with comes from a model trained to embed sentences: `BAAI/bge-small-en-v1.5`, `intfloat/multilingual-e5-small`, or an API such as OpenAI `text-embedding-3-small`. CLIP and SigLIP do this for images and text together.
-3. **Read the vector.** One model, one dimension, for every item in that index. Common sizes are 384, 768, 1024, 1536, and 3072. Matryoshka models (`text-embedding-3`, some Jina and Nomic models) can be shortened and still rank well. The collection dimension must match the vector you store.
+3. **Read the vector.** One model, one dimension, for every item in that index. Common sizes are 384, 768, 1024, 1536, and 3072. Matryoshka models (`text-embedding-3`, and current Jina models) can be shortened and still rank well. The collection dimension must match the vector you store.
 4. **Use the vector.** Store it, compare it, or search it in a vector database. Embed documents and queries with the same model.
 
 ### 2.3 Working Diagram
@@ -99,7 +99,7 @@ $$
 A and B are two vectors. A · B is the dot product. \|A\| and \|B\| are their magnitudes.
 
 - Full range: -1 to 1 (1 = same direction, 0 = unrelated, -1 = opposite).
-- Text models used for search L2-normalize their vectors. On those vectors cosine sits between 0 and 1, and it ranks results the same way as the dot product. Set the collection distance to cosine, or to dot product, and stay with that choice.
+- Use L2-normalized vectors for text search. On those vectors cosine sits between 0 and 1 and ranks the same way as the dot product. Qdrant cosine normalizes vectors on upload. Set the collection distance to cosine or to dot product, and stay with that choice.
 
 ---
 
@@ -466,7 +466,7 @@ Other current hosted families are Cohere, Voyage, and Jina. Pick one family and 
 ### 10.2 Rules that decide quality
 
 - Embed passages and queries with the same model, the same dimension, and the same normalization.
-- BGE English v1.5 expects a prefix on the query only: `Represent this sentence for searching relevant passages: `. Passages are encoded as plain text. E5 uses `query: ` and `passage: `. Skipping the prefix is a common reason a "working" index retrieves the wrong chunks.
+- For short-query retrieval, BGE English v1.5 recommends a prefix on the query only: `Represent this sentence for searching relevant passages: `. Passages stay plain text. E5 uses `query: ` and `passage: ` for retrieval. `bge-m3` does not use a query prefix. Cohere and Voyage set an input type (`search_query` versus `search_document`, or `query` versus `document`) instead of a prefix you type. Skipping a prefix or input type the model was trained with lowers retrieval quality.
 - Check the model's maximum tokens. Text past that limit is truncated, so long documents have to be chunked first.
 - `text-embedding-ada-002` still responds. New work should call `text-embedding-3-small` or `text-embedding-3-large`.
 - Judge the model on your own questions: recall at k, and whether the right chunk is in the top 5. A leaderboard score is only a starting hint.
@@ -866,7 +866,7 @@ Build a small document search you can grow into RAG: chunk text, embed it, store
 
 ### 17.4 Example Code (Python)
 
-`qdrant-client` 1.19 deprecated `search` and `recreate_collection`. New code calls `query_points` and `create_collection`.
+Call `query_points` and `create_collection`. The older names are `search` and `recreate_collection`.
 
 ```python
 from qdrant_client import QdrantClient, models

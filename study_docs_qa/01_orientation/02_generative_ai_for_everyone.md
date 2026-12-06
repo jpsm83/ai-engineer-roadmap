@@ -1,15 +1,20 @@
 # Generative AI for Everyone — Q&A
 
-### What is Generative AI?
+Fast-reference notes for Andrew Ng's *Generative AI for Everyone* (DeepLearning.AI).
+**Generative AI → how it works → applications → building software → beyond prompting → business → society.**
+
+---
+
+## Generative AI
 
 **Question: What is generative AI?**
 AI that produces new content — text, images, audio, video, or code — from instructions. Unlike supervised learning, which outputs a label or number, it outputs rich, open-ended content.
 
 **Question: How does generative AI relate to other kinds of AI?**
-Generative AI ⊂ AI ⊂ machine learning. Not all AI is generative: supervised learning predicts labels or numbers; generative AI creates content.
+Generative AI is a subset of machine learning, which is a subset of AI. Not all AI is generative: supervised learning predicts labels or numbers; generative AI creates content.
 
 **Question: What is a large language model (LLM)?**
-A model trained on huge amounts of text to predict the next word/token. Repeated prediction generates essays, answers, summaries, translations, and more. Examples: GPT-4, Claude, Gemini, Llama.
+A model trained on huge amounts of text to predict the next word/token. Repeated prediction generates essays, answers, summaries, translations, and more.
 
 **Question: How does an LLM generate text?**
 Given a prompt, it repeatedly predicts the most likely next token from patterns learned in training; repeating this produces a full response.
@@ -23,7 +28,9 @@ A chunk of text — often a word or part of a word — processed by the model. M
 **Question: What is the knowledge cutoff?**
 The date after which information was not in a model's training data. Models may not know later events unless given them in the prompt or able to search the web.
 
-### How It Works
+---
+
+## How it works
 
 **Question: What are the key building blocks?**
 Large-scale training data, a neural network architecture (the Transformer underlies most modern LLMs), massive compute, and an objective such as next-token prediction. After pretraining, models are fine-tuned and aligned with human feedback.
@@ -46,7 +53,9 @@ Hallucinations, knowledge cutoffs, limited context, inconsistent reasoning, bias
 **Question: Why can the same prompt give different answers?**
 Generation is partly random (sampling). **Temperature** controls randomness: higher = more varied/creative; lower = more deterministic.
 
-### Applications
+---
+
+## Applications
 
 **Question: What are common writing uses of generative AI?**
 Drafting emails, reports, and essays; summarizing long documents; translating; editing and proofreading; brainstorming; rewriting in a different tone.
@@ -73,7 +82,7 @@ Be specific about the task, provide relevant context, state the desired output f
 Including a few examples of the desired input/output behavior so the model imitates the pattern.
 
 **Question: What is chain-of-thought prompting?**
-Asking the model to reason step by step before answering, which can improve complex tasks.
+Asking the model to reason step by step before answering, which can improve a hard task on a model that answers in one pass. On a model that already reasons, that phrase adds little and can hurt.
 
 **Question: Why should a human review model outputs?**
 Outputs can be wrong, biased, or inappropriate. A human should verify facts, check tone, and confirm requirements.
@@ -81,7 +90,9 @@ Outputs can be wrong, biased, or inappropriate. A human should verify facts, che
 **Question: What is a good workflow for using generative AI at work?**
 (1) Define the task and success criteria, (2) write a clear prompt with context and format, (3) generate a draft, (4) review and edit, (5) iterate on the prompt, (6) own the final result.
 
-### Building Software
+---
+
+## Building software
 
 **Question: How can developers call an LLM from software?**
 Through APIs that send a prompt and return generated output. The application controls the prompt, processes the response, and integrates it.
@@ -104,7 +115,9 @@ A systematic way to measure output quality — e.g., a test set of prompts with 
 **Question: How do you make LLM outputs reliable in production?**
 Clear prompts and system instructions, RAG with trusted sources, output validation and parsing, guardrails, human review for high-stakes cases, and continuous evals.
 
-### Beyond Prompting
+---
+
+## Beyond prompting
 
 **Question: What does "beyond prompting" mean?**
 Moving from simple prompts to more capable systems — RAG, fine-tuning, tool use, agents, and specialized models.
@@ -136,7 +149,9 @@ Constraints and checks keeping a system safe and on-task — input/output filter
 **Question: Why does data privacy matter when using generative AI?**
 Inputs may contain sensitive data. Teams should understand the provider's data handling, avoid sending confidential data to untrusted tools, and follow company and legal policy.
 
-### Business
+---
+
+## Business
 
 **Question: How do you find good generative AI use cases?**
 Look for tasks that are (1) valuable, (2) feasible with current technology, (3) low-risk to start, and (4) measurable. Start with high-value, low-risk internal productivity, then expand.
@@ -165,10 +180,12 @@ Vague or low-value use cases, ignoring data quality, underestimating change mana
 **Question: Why is generative AI called a general-purpose technology?**
 Like electricity or the internet, it can improve many tasks and industries. Impact comes from broad adoption and workflow integration, not from one application.
 
-**Question: How should companies measure ROI (return of investment) on generative AI?**
+**Question: How should companies measure ROI (return on investment) on generative AI?**
 Measure concrete outcomes — time saved, cost reduced, quality improved, revenue gained — in pilots before scaling. Balance quick wins with long-term transformation.
 
-### Society
+---
+
+## Society
 
 **Question: What are the main societal benefits of generative AI?**
 Productivity, better access to information and assistance, faster scientific and medical progress, improved education and tutoring, and new creative tools.
@@ -223,3 +240,5 @@ Encourage experimentation within guardrails, train staff, share best practices, 
 | Responsible AI | Safe, fair, accountable AI |
 
 ---
+
+*Study aid. The course supplies the outline. Commands, APIs, and practices in this file match current official documentation.*
