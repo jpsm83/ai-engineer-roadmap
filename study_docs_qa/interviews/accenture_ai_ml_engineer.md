@@ -52,14 +52,16 @@ Prefer stemming for a large classical search index where speed matters and you n
 
 The token produces a query. Each token produces a key and a value. The softmax of the scaled query–key dots is a distribution over the sequence. The output is the weighted sum of the values. In a decoder, the causal mask limits that distribution to the past. Multi-head attention does this several times with different projections, so the layer can follow more than one relationship. The feed-forward network that follows is per token. All mixing across the sequence happens in attention.
 
-The score is `softmax(Q Kᵀ / √d_k) V`. A residual add and a layer norm wrap attention, then a position-wise feed-forward network. Attention is the sequence mixer: it runs in parallel over positions, and its cost is quadratic in sequence length because every query meets every key.
+The score is `softmax(Q Kᵀ / √d_k) V`. A residual add wraps each sub-layer. Current LLMs use pre-norm: layer norm runs before attention and before the feed-forward. The 2017 block normalized after the residual. Attention is the sequence mixer: it runs in parallel over positions, and its cost is quadratic in sequence length because every query meets every key.
 
 ```mermaid
 flowchart TD
-  X[Token states] --> ATT[Multi-head self-attention]
-  ATT --> R1[Add residual and norm]
-  R1 --> FFN[Position-wise feed-forward]
-  FFN --> R2[Add residual and norm]
+  X[Token states] --> N1[Layer norm]
+  N1 --> ATT[Multi-head self-attention]
+  ATT --> R1[Add residual]
+  R1 --> N2[Layer norm]
+  N2 --> FFN[Position-wise feed-forward]
+  FFN --> R2[Add residual]
   R2 --> NEXT[Next block or next-token head]
 ```
 
@@ -88,7 +90,7 @@ Access control belongs in the filter, not in the prompt. A tenant id on every ch
 Start with a clear task, then add structure only where a test set shows it helps.
 
 - **Zero-shot:** the instruction alone, with the output format stated.
-- **Few-shot:** two to five examples of input and the output you want. Use them to lock format and edge cases, not to stuff facts.
+- **Few-shot:** a few examples of input and the output you want. Use them to lock format and edge cases, not to stuff facts.
 - **Delimiters:** fence untrusted text (`""" ... """`) so the model treats it as data, not as new instructions.
 - **Chain of thought:** ask for the steps before the answer on multi-step problems. For arithmetic and logic it helps. For a simple extraction it adds noise and cost.
 - **Structured output:** a JSON schema or constrained decoding, when a program will parse the reply.
@@ -96,7 +98,7 @@ Start with a clear task, then add structure only where a test set shows it helps
 - **Self-consistency:** sample several reasoning paths and take the majority answer. Expensive. Reserve it for high-stakes items.
 - **Decomposition:** one prompt per subtask when a single prompt mixes retrieval, policy, and formatting and fails at all three.
 
-Temperature `0` for extraction and anything you will diff in tests. Improve quality in this order: look at the failures, fix the retrieval or the tool if the fact was missing, then edit the prompt, and only then fine-tune. A prompt change you cannot show on a fixed eval set is a guess.
+Set temperature to `0` for extraction and anything you will diff in tests when the chat model accepts sampling parameters. Reasoning models document their own parameter set. Send `temperature` only when that model's docs list it. Improve quality in this order: look at the failures, fix the retrieval or the tool if the fact was missing, then edit the prompt, and only then fine-tune. A prompt change you cannot show on a fixed eval set is a guess.
 
 ### RAG evaluation
 
@@ -106,7 +108,7 @@ Split the score. A bad answer with the right chunks is a generation problem. A b
 Retrieval, against labeled relevant documents:
 
 - **Recall@k:** fraction of the relevant items that appear in the top `k`. This is the first metric. If the chunk is not there, the model cannot use it.
-- **Precision@k** and **context precision:** how much of the top `k` is relevant, and whether the relevant ones are ranked above the junk.
+- **Precision@k:** how much of the top `k` is relevant.
 - **MRR:** how high the first relevant chunk sits. **nDCG** rewards putting all relevant chunks near the top.
 
 Answer quality, given the chunks that were retrieved:
@@ -116,7 +118,7 @@ Answer quality, given the chunks that were retrieved:
 - **Correctness:** agreement with a reference answer, when you have one. Use an exact match for short facts and a judged match for sentences.
 - **Citation accuracy:** every cited span actually contains the claim.
 
-Context recall in the RAGAS sense needs a reference: fraction of the reference answer’s claims that the retrieved chunks support. Do not tune the retriever on faithfulness. The generator can look faithful by saying less.
+**Context precision** in the RAGAS sense asks whether relevant chunks outrank junk, and it needs a reference answer. Without one, **context utilization** judges chunks against the generated answer. **Context recall** needs a reference too: fraction of the reference answer’s claims that the retrieved chunks support. Do not tune the retriever on faithfulness. The generator can look faithful by saying less.
 
 ---
 
@@ -145,7 +147,7 @@ Treat LangChain as the orchestration layer, not as the product. The product is a
 
 **Query.** Embed the question, search with a metadata filter for the caller’s tenant and rights, take a wider candidate set, rerank, and prompt the LLM with the survivors plus an instruction to cite or refuse. **Hybrid search** (BM25 plus vectors) is worth it on names, ids, and policy numbers, which embeddings smear.
 
-**LangChain.** A retriever, a prompt template, a chat model, and an output parser cover a single-hop RAG chain. Use **LangGraph** when the flow branches: retrieve, grade the chunks, retrieve again or call a tool, then answer. Log the retrieved ids and the model version on every run.
+**LangChain.** `create_agent` takes a model, tools, a prompt, and middleware. A retrieval tool plus that prompt is the single-hop RAG. The older shape is a chain of a retriever and a prompt. Use **LangGraph** when you write the control flow yourself: shared state, a loop, a checkpoint, or a human approval, for example retrieve, grade the chunks, then retrieve again or answer. LangChain agents run on LangGraph. A straight retrieve-then-generate request stays in `create_agent`. Log the retrieved ids and the model version on every run.
 
 **Enterprise constraints.** Authentication in your API. Authorization in the vector filter. PII redaction before logs. An audit record of who asked and which documents were used. A golden eval set that runs before a prompt or model change is promoted. The LLM never receives a tool that can ignore the access list.
 
@@ -182,50 +184,32 @@ Roll a new model by changing the image tag and watching the golden eval plus p95
 **Question: How do you preprocess a dataset, handle missing values, and train a basic model? How do you choose and evaluate it?**
 Fit every statistic on the training split only. A median computed on the full frame leaks test information into the model.
 
-Numeric missing values: impute the training median. It resists outliers better than the mean. Categorical missing values: fill a constant `"missing"` so the model can learn that the absence itself is a signal. Do not drop rows unless you know the missingness is random. Deleting them biases the fit.
+For a model that cannot accept NaN, impute numeric columns with the training median and fill categorical gaps with a constant `"missing"`. Do not drop rows unless you know the missingness is random. Deleting them biases the fit. **HistGradientBoostingClassifier**, the usual tabular default, learns a missing direction per split, so leave numeric NaNs in. Mark string columns as pandas `category` and leave `categorical_features="from_dtype"`, the current default. Native categories often beat one-hot for this estimator.
 
 ```python
 import pandas as pd
-from sklearn.compose import ColumnTransformer
-from sklearn.impute import SimpleImputer
+from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import average_precision_score, roc_auc_score
 from sklearn.model_selection import train_test_split
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
-from sklearn.ensemble import HistGradientBoostingClassifier
-from sklearn.linear_model import LogisticRegression
 
 df = pd.read_csv("data.csv")
 X = df.drop(columns=["target"])
 y = df["target"]
-num = X.select_dtypes(include="number").columns
 cat = X.select_dtypes(exclude="number").columns
-
-prep = ColumnTransformer([
-    ("num", Pipeline([
-        ("impute", SimpleImputer(strategy="median")),
-        ("scale", StandardScaler()),
-    ]), num),
-    ("cat", Pipeline([
-        ("impute", SimpleImputer(strategy="constant", fill_value="missing")),
-        ("onehot", OneHotEncoder(handle_unknown="ignore")),
-    ]), cat),
-])
 
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, stratify=y, random_state=0
 )
+for frame in (X_train, X_test):
+    frame[cat] = frame[cat].astype("category")
 
-model = Pipeline([
-    ("prep", prep),
-    ("clf", HistGradientBoostingClassifier(random_state=0)),
-])
+model = HistGradientBoostingClassifier(random_state=0)
 model.fit(X_train, y_train)
 proba = model.predict_proba(X_test)[:, 1]
 print(roc_auc_score(y_test, proba), average_precision_score(y_test, proba))
 ```
 
-**Model choice.** For mixed tabular data, a histogram gradient-boosting tree is the default. It handles nonlinear interactions and, in current scikit-learn, native missing numeric values. The imputer above makes the handling visible, which is what this question asks for. Use **logistic regression** with the same preprocessing when you need coefficients and a calibrated linear baseline. Drop the scaler for a tree. Keep it for logistic regression, an SVM, or KNN. Use a pretrained model, not this pipeline, when the input is raw text or images.
+**Model choice.** For mixed tabular data, a histogram gradient-boosting tree is the default. It handles nonlinear interactions, native numeric NaNs, and pandas categorical columns. Use **logistic regression** when you need coefficients: median impute, a constant for missing categories, `OneHotEncoder(handle_unknown="ignore")`, and `StandardScaler` on the numeric columns. Keep `StandardScaler` for an SVM or KNN as well. Leave a tree unscaled. Use a pretrained model, not this pipeline, when the input is raw text or images.
 
 **Evaluation.** Stratify the split when classes are uneven. Accuracy is the wrong headline on a rare positive class: a model that always says negative scores high. Report ROC-AUC and average precision, plus a confusion matrix at the threshold the business will use. Compare against predicting the majority class. Cross-validate the training portion if the set is small. The test set is touched once, at the end.
 
@@ -247,7 +231,7 @@ print(roc_auc_score(y_test, proba), average_precision_score(y_test, proba))
 | RAG | Retrieve chunks, then generate an answer conditioned on them. |
 | Faithfulness | Share of answer claims supported by the retrieved context. |
 | Recall@k | Share of relevant items found in the top k. |
-| Context precision | Whether relevant retrieved chunks are ranked above irrelevant ones. |
+| Context precision | Whether relevant chunks outrank junk. The reference-based RAGAS score needs a ground-truth answer. |
 | Answer relevancy | Whether the answer addresses the question that was asked. |
 | Zero-shot | Instruction alone, with the output format stated. |
 | Few-shot | A handful of input–output examples in the prompt. |
