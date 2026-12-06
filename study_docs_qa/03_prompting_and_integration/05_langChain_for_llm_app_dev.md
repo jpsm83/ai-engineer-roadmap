@@ -1,257 +1,152 @@
 # LangChain for LLM Application Development — Q&A
 
----
-
-## Part 1 — Introduction
-
-### LangChain
-
-**Question: What is LangChain?**
-An open-source framework for building **LLM applications** in Python and JavaScript/TypeScript. It is built for **composition**: small pieces you combine into an app.
-
-**Question: What two values does LangChain provide?**
-**Modular components** you can use alone (models, prompts, indexes, memory), and **use cases** — prebuilt ways to combine those pieces into chains and agents.
-
-**Question: Which components does the course cover?**
-**Models** (LLMs, chat models, embeddings), **prompts** (templates and parsers), **indexes** (load your data), **memory**, **chains** (fixed sequences of calls), and **agents** (the model chooses tools).
+Fast-reference notes for Harrison Chase and Andrew Ng's *LangChain for LLM Application Development* (DeepLearning.AI).
+**Models, prompts, and parsers → memory → chains → question answering → evaluation → agents.**
 
 ---
 
-## Part 2 — Models, prompts and parsers
+## Part 1 — Models, prompts, and parsers
 
 ### Models
 
-**Question: Why wrap an LLM in LangChain instead of calling the provider API directly?**
-Direct calls work for one prompt. LangChain adds reusable **prompt templates**, a common model interface so you can switch providers, and **output parsers** so code receives structured data instead of a raw string.
+**Question: What is LangChain?**
+An open-source framework for applications that call large language models. Chat models, tools, documents, and retrievers share one interface, so the same application can switch providers. These calls use Python 3.11 or newer.
 
-**Question: How do you call a chat model in LangChain?**
-`ChatOpenAI(model="gpt-5-nano", temperature=1)` from `langchain_openai` builds a chat model. Pass a list of messages with `chat.invoke(messages)` and read `response.content`. Load `OPENAI_API_KEY` from the environment (`python-dotenv`); do not hard-code it. The model object is not callable — `chat(...)` raises `TypeError`. The same file's direct call is `client.chat.completions.create`. `gpt-5-nano` only accepts temperature `1`. `06_agents.py` uses `gpt-4o-mini` at `temperature=1`.
+**Question: What do components and use cases give you?**
+**Components** are the pieces you call on their own: a chat model, a prompt, a retriever, and a checkpointer. **Use cases** are the current ways to combine them: a prompt piped into a model, a retriever plus a prompt, or `create_agent`.
 
-**Question: What does `temperature` control?**
-Sampling randomness. On models that allow it, `0` is the stable setting for extraction, routing, and eval, and a higher value varies the wording. These scripts pass `temperature=1` because `gpt-5-nano` rejects any other value. `03_chains.py` sets `temperature=0.9` on the review chain.
+**Question: How do you call a chat model?**
+`init_chat_model` from `langchain.chat_models` takes a `provider:model` id from that provider's current model list. `invoke` returns an `AIMessage`; read the reply with `.text`. Load the provider key, such as `OPENAI_API_KEY`, from the environment, and do not hard-code it.
 
-### Prompt templates
+**Question: What does temperature control?**
+How much the wording varies. Pass `temperature=0` to `init_chat_model` for extraction, routing, and grading, and a higher value when you want varied phrasing.
+
+### Prompts
 
 **Question: What is a prompt template?**
-A reusable string with `{variables}` that you fill at run time. `ChatPromptTemplate.from_template(template)` builds one; `format_messages(...)` substitutes the variables and returns chat messages.
+A reusable message list with `{variables}`. `ChatPromptTemplate.from_messages` builds it, and `invoke` with a dict fills the variables and returns messages.
 
-**Question: Why use a template instead of an f-string?**
-The same instructions can run on many inputs and models without rewriting the prompt. Templates also pair with parsers: you inject format instructions as another variable rather than editing the text by hand.
+**Question: Why use a template instead of building the string by hand?**
+The same instructions run on many inputs, and the filled messages are what `invoke` and a chain expect. Keep retrieved text in its own variable, separate from the question.
 
-**Question: What is the order of creation and execution for a LangChain prompt?**
-Create objects first, then run them: (1) `chat = ChatOpenAI(model=..., temperature=...)`, (2) write a template string with `{placeholders}`, (3) `ChatPromptTemplate.from_template(template)`, (4) `messages = prompt.format_messages(...)` to fill placeholders, (5) `response = chat.invoke(messages)`, (6) read `response.content` (a string). For structured output, also (7) define `ResponseSchema(name, description)` fields, (8) `StructuredOutputParser.from_response_schemas(...)`, (9) put `parser.get_format_instructions()` into the template as `{format_instructions}`, (10) `parser.parse(response.content)` to get a `dict`.
+**Question: How do you run a prompt through a model?**
+(1) Build the model with `init_chat_model`. (2) Build a `ChatPromptTemplate`. (3) Compose `prompt | model | StrOutputParser()`. (4) `invoke` the chain with the variables. `StrOutputParser` returns the text as a string. The older class for one prompt and one model was `LLMChain`.
 
-### Output parsers
+### Parsers
 
 **Question: What is an output parser?**
-A component that turns the model's **text** into a Python object. Language models emit strings; parsers let the rest of the program use a `dict` (or other type) instead of scraping the reply.
+A step that turns the model message into a value later code can use. `StrOutputParser` yields the text. For named fields, use structured output instead of scraping the string.
 
-**Question: How do you parse a structured JSON reply?**
-(1) Define one `ResponseSchema(name, description)` per field. (2) `StructuredOutputParser.from_response_schemas(...)`. (3) Put `parser.get_format_instructions()` into the prompt. (4) Call the model, then `parser.parse(response.content)` to get a `dict`.
+**Question: How do you get structured fields back?**
+Define a Pydantic model whose field names and descriptions say what to extract. `model.with_structured_output(Schema)` returns an instance of that schema. The older path parsed a string with `ResponseSchema` and `StructuredOutputParser`.
 
-**Question: Why can you not treat the raw completion as a dictionary?**
-The completion is a string. Indexing it as `response.content["field"]` fails until you parse it.
-
----
-
-## Part 3 — Memory
-
-### Why memory exists
-
-**Question: Are LLM API calls stateful?**
-No. Each call sees only the messages you send. **Memory** stores prior turns and injects them into the next prompt so a chatbot can refer to earlier facts.
-
-### Save and load pattern
-
-**Question: What is the shared save-and-load pattern for LangChain memory?**
-Every memory type uses the same two methods. `save_context({"input": user_text}, {"output": model_text})` appends one Human/AI turn. `load_memory_variables({})` returns a dict (usually `{"history": "..."}`) that the next prompt can insert.
-
-**Question: What does `save_context` store internally?**
-It extracts the user string from `inputs["input"]` and the model string from `outputs["output"]`, then appends a `HumanMessage` and an `AIMessage` to `chat_memory`. Classes that prune or summarize do that extra work *after* this append.
-
-**Question: What is the difference between `memory.buffer` and `load_memory_variables({})`?**
-`buffer` is the current history as a string (or as messages if `return_messages=True`). `load_memory_variables({})` wraps that value in the dict the chain expects, keyed by `memory_key` (default `"history"`). They show the same content; the dict is what the prompt template consumes.
-
-**Question: How does `ConversationChain` use this pattern on each turn?**
-(1) `load_memory_variables({})` fills `{history}` in the default prompt. (2) The chain calls the model with `{history}` plus the new `{input}`. (3) It then `save_context`s that input and the model's reply. You do not call `save_context` yourself when the chain owns the memory.
-
-**Question: How do you write a turn by hand without calling the model?**
-Call `memory.save_context({"input": "Hi"}, {"output": "What's up"})` as many times as you need, then inspect with `print(memory.buffer)` or `memory.load_memory_variables({})`. This is how you seed or test memory without an API call.
-
-**Question: How do you attach memory to a conversation?**
-`conversation = ConversationChain(llm=llm, memory=memory, verbose=True)` from `langchain_classic`. The memory classes live in `langchain_classic.memory`. Swap the memory object to change how history is kept; the chain API stays the same. The scripts advance a turn with `conversation.predict(input=...)`. `verbose=True` prints the filled prompt (including current `history`) — it does not print `predict()`'s return value.
-
-**Question: Where does stored history appear in the prompt?**
-In the default template: `Current conversation:\n{history}\nHuman: {input}\nAI:`. Empty memory leaves `{history}` blank; after `save_context` or a `predict` turn, `{history}` is the formatted `Human:` / `AI:` transcript (or a summary, depending on the memory class).
-
-### ConversationBufferMemory
-
-**Question: What does `ConversationBufferMemory` store?**
-The **full** transcript, untrimmed. `memory = ConversationBufferMemory()`; after each save, `memory.buffer` grows by one `Human:` / `AI:` pair. It is simple and accurate, but it grows until it hits the model's **context window**.
-
-**Question: When should you use `ConversationBufferMemory`?**
-Short chats where every prior fact must stay available (names, earlier answers). Do not use it for long sessions: token cost and context overflow grow with every turn.
-
-**Question: How do you inspect a buffer memory?**
-`print(memory.buffer)` for the raw string, or `memory.load_memory_variables({})` for `{"history": "..."}`. Both include every saved turn in order.
-
-### ConversationBufferWindowMemory
-
-**Question: What does `ConversationBufferWindowMemory` keep?**
-Only the last **`k` exchanges** (one exchange = one Human plus one AI message). `ConversationBufferWindowMemory(k=1)` keeps a single turn; older turns are dropped from what `load_memory_variables` returns.
-
-**Question: When should you use `ConversationBufferWindowMemory`?**
-When only recent context matters (follow-up questions, the last instruction). A small `k` caps prompt size, but the model forgets facts that slid out of the window (e.g., a name said two turns ago if `k=1`).
-
-**Question: How does `k` map onto stored messages?**
-The window is `k * 2` messages (human and AI per turn). `k=1` after two saves keeps only the second pair; `load_memory_variables({})["history"]` no longer contains the first `Hi` / `What's up`.
-
-### ConversationTokenBufferMemory
-
-**Question: What does `ConversationTokenBufferMemory` keep?**
-Recent messages whose total **token count** stays at or under `max_token_limit`. Construct it as `ConversationTokenBufferMemory(llm=llm, max_token_limit=50)`. It needs `llm` so it can count tokens with that model's tokenizer (`tiktoken` for OpenAI chat models).
-
-**Question: When should you use `ConversationTokenBufferMemory`?**
-When the limit you care about is the **context window in tokens**, not the number of turns. Long turns get dropped sooner than short ones; unlike a window of `k`, two brief exchanges may fit where one long exchange does not.
-
-**Question: How does token pruning work?**
-`save_context` appends the new turn, then while `llm.get_num_tokens_from_messages(buffer)` exceeds `max_token_limit` it `pop(0)`s the oldest message. `load_memory_variables({})` then returns only what still fits.
-
-### ConversationSummaryMemory
-
-**Question: What does `ConversationSummaryMemory` store?**
-A running **summary string**, not the raw transcript. `ConversationSummaryMemory(llm=llm)` calls the LLM after every `save_context` to fold the latest Human/AI pair into `buffer`. `load_memory_variables({})` returns `{"history": "<summary>"}`.
-
-**Question: When should you use `ConversationSummaryMemory`?**
-Long conversations where you need the gist of everything said but cannot afford the full transcript. You pay an extra LLM call per turn, and fine detail (exact wording, a name said once) can be lost in the summary.
-
-**Question: How does `ConversationSummaryBufferMemory` differ from `ConversationSummaryMemory`?**
-**Summary buffer** keeps recent raw turns until `max_token_limit`, then summarizes only the pruned prefix into `moving_summary_buffer` and prepends that summary to the remaining messages. **Summary memory** summarizes every turn and never injects the raw transcript. Use `ConversationSummaryBufferMemory(llm=llm, max_token_limit=n)` when you need both a compressed past and the latest wording.
-
-**Question: What other memory backends does the course mention?**
-**Vector-store memory** retrieves the most relevant past spans by embedding similarity. **Entity memory** uses an LLM to track facts about named entities. You can also persist conversation state in a key-value store or SQL.
+**Question: Why is the raw reply not a dictionary?**
+`.text` is a string. Structured output is the call that returns an object. Indexing the string as a dict fails.
 
 ---
 
-## Part 4 — Chains
+## Part 2 — Memory
 
-### LLMChain and sequential chains
+### Conversation state
+
+**Question: Are model calls stateful?**
+No. Each call sees only the messages you send. **Short-term memory** is the message list for one conversation.
+
+**Question: How do you keep one conversation?**
+Pass `checkpointer=InMemorySaver()` from `langgraph.checkpoint.memory` to `create_agent`, and send the same `{"configurable": {"thread_id": ...}}` on every `invoke`. A new `thread_id` starts a new conversation. `InMemorySaver` lasts for the process, a persistent checkpointer survives restarts, and the older class for the full transcript was `ConversationBufferMemory`.
+
+**Question: How do you keep only a recent window?**
+Trim the message list in `@before_model` middleware so the model sees the recent tail, counted in turns or in tokens. The checkpointer can still store the whole thread. The older names were `ConversationBufferWindowMemory` and `ConversationTokenBufferMemory`.
+
+**Question: How do you keep a long chat inside the context window?**
+`SummarizationMiddleware` compresses older messages when a token or message trigger is crossed and keeps the recent ones. Pass it in `middleware` on `create_agent`, with the checkpointer still set. The older running summary was `ConversationSummaryMemory`; a summary plus the latest raw turns was `ConversationSummaryBufferMemory`.
+
+**Question: Where do facts that must outlive one chat go?**
+In a store keyed by the user, not in one thread's messages. Spans you may need again can also sit in a vector store and come back through a retriever. Those were the older entity-memory and vector-store memory patterns.
+
+---
+
+## Part 3 — Chains
+
+### Sequences
 
 **Question: What is a chain?**
-A sequence of calls to components (LLMs, prompts, other chains). The basic unit is `LLMChain(llm=..., prompt=...)` from `langchain_classic.chains`: fill the template, call the model, return the text. The scripts execute it with `chain.run(...)`.
+A **Runnable**: anything with `invoke`, `stream`, and `batch`. You connect fixed steps with `|`. An agent is the separate case where the model chooses tools.
 
-**Question: What is `SimpleSequentialChain`?**
-A pipeline where each step has **one** input and **one** output, and the output of step `n` is the input of step `n+1`. `SimpleSequentialChain(chains=[chain_one, chain_two], verbose=True)` runs them in order.
+**Question: How do you feed one step into the next?**
+Run the first chain, then pass its string into the next prompt under the variable that prompt names. That is a one-input, one-output sequence. The older class was `SimpleSequentialChain`.
 
-**Question: What is `SequentialChain`?**
-A pipeline with **named** inputs and outputs. Each `LLMChain` sets `output_key`; later steps read those keys. `SequentialChain(..., input_variables=[...], output_variables=[...])` can fan one input into several chains and keep every intermediate field.
+**Question: How do you keep several named fields across steps?**
+A dict of runnables runs each branch on the same input and returns those names for the next prompt. The older class for named inputs and outputs was `SequentialChain`.
 
-**Question: When do you use `verbose=True`?**
-When you need to see the formatted prompt and intermediate outputs. It is the first debugging switch for chains.
+**Question: How do you see what a chain sent to the model?**
+Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY`. Each step is recorded, including the filled prompt and the output. For a registered agent, also set `LANGSMITH_AGENT_ID` and `LANGSMITH_AGENT_ENVIRONMENT`.
 
-### Router chains
+### Routing
 
-**Question: What is a router chain?**
-A chain that **selects** which specialist chain should handle the input. `MultiPromptChain` holds `destination_chains` (one `LLMChain` per prompt), a `default_chain` for unmatched input, and an `LLMRouterChain` that picks the destination.
-
-**Question: How does the router decide?**
-`LLMRouterChain` uses a prompt (`MULTI_PROMPT_ROUTER_TEMPLATE`) that lists each destination **name** and **description**. The model returns JSON `{"destination": ..., "next_inputs": ...}`; `RouterOutputParser` reads it. `destination` must be a known name or `"DEFAULT"`.
+**Question: What is a router?**
+A step that chooses which prompt handles the input. `with_structured_output` can return a destination name, and your code then runs that prompt. The older class was `MultiPromptChain`.
 
 ---
 
-## Part 5 — Question answering over documents
+## Part 4 — Question answering
 
-### Embeddings and retrieval
+### Retrieval
 
-**Question: How do you answer questions over your own data?**
-Combine retrieval with an LLM: load documents, embed them, store vectors, retrieve the chunks most similar to the question, then ask the model to answer using those chunks.
+**Question: How do you answer from your own documents?**
+Retrieve chunks, place them in the prompt, and generate from that context. (1) Load sources into `Document` objects (`page_content` and `metadata`). (2) Split with `RecursiveCharacterTextSplitter`. (3) Embed and `add_documents` on a vector store. (4) Call `as_retriever()`, then `invoke` the question. (5) Fill `{context}` and `{question}` through `prompt | model | StrOutputParser()`. The older one-shot helper was `RetrievalQA`.
 
 **Question: What is an embedding?**
-A numeric **vector** that captures meaning. Texts with similar content have similar vectors, so you can rank documents by similarity to a query vector instead of by keyword overlap.
+A numeric vector for a piece of text. Similar meanings sit near each other, so search ranks chunks by the query vector. Build it with `OpenAIEmbeddings` from `langchain_openai`, take the model id from that provider's current list, and embed the query with the same model that built the index.
 
-**Question: What is the retrieval pipeline in this course?**
-(1) Load files with the local `CSVLoader`. (2) Embed each document (`OpenAIEmbeddings`). (3) Store vectors (`InMemoryVectorStore.from_documents`). (4) Embed the query. (5) `similarity_search(query)` (or `as_retriever()`). (6) Pass the hits plus the question to the LLM.
-
-**Question: What does `VectorstoreIndexCreator` do?**
-A shortcut that builds the vector store from loaders: `VectorstoreIndexCreator(vectorstore_cls=InMemoryVectorStore).from_loaders([loader])`, then `index.query(query)`.
-
-**Question: What is `RetrievalQA`?**
-A chain from `langchain_classic.chains` that runs retriever then LLM: `RetrievalQA.from_chain_type(llm=..., chain_type="stuff", retriever=..., verbose=True)`. The retriever supplies documents; the chain type decides how they are packed into prompts. The scripts call it with `qa_stuff.run(query)`.
-
-### Chain types
-
-**Question: What does `chain_type="stuff"` do?**
-It **stuffs** every retrieved document into one prompt. One LLM call sees all the evidence together. It fails when the combined text exceeds the context window.
-
-**Question: What is map-reduce over documents?**
-Call the LLM on **each** chunk with the question, then call it again to combine those answers. It scales to many documents at the cost of more calls.
-
-**Question: What is refine?**
-Answer from the first document, then **update** that answer with each next document in sequence. It is sequential and slower, but it can incorporate a long corpus piece by piece.
-
-**Question: What is map-rerank?**
-Score an answer from each chunk, then keep the **highest-scoring** one. There is no merge across chunks, so it prefers a single strong passage.
+**Question: What does each way of packing chunks change?**
+**Stuff** puts every retrieved chunk in one prompt: one call, and it fails past the context window. **Map-reduce** answers on each chunk with `batch`, then a second prompt merges those answers. **Refine** answers from the first chunk, then updates that answer with each next chunk. **Map-rerank** scores an answer per chunk and keeps the highest score, with no merge. Those names were `chain_type` values on `RetrievalQA`.
 
 ---
 
-## Part 6 — Evaluation
+## Part 5 — Evaluation
 
-### Example generation
+### Checking answers
 
-**Question: How do you build an eval set for a Q&A chain?**
-Write a few `{query, answer}` examples by hand from the documents, and/or generate more with `QAGenerateChain.from_llm(...)`, which proposes question–answer pairs from each document. Combine both lists.
+**Question: How do you build an eval set?**
+Write question and expected-answer pairs from the documents. A model can propose more pairs from each chunk; review those before you trust them.
 
-### Manual evaluation
+**Question: How do you inspect what a run retrieved and sent?**
+LangSmith tracing records the retrieved chunks, the filled prompt, and the completion when `LANGSMITH_TRACING=true`.
 
-**Question: How do you inspect what a chain actually sent to the model?**
-Call `set_debug(True)` from `langchain_core.globals`. Each step prints its inputs and outputs (retrieved docs, stuffed prompt, completion). Turn it off with `set_debug(False)`.
-
-### LLM-assisted evaluation
-
-**Question: How does LLM-assisted evaluation work?**
-Run the Q&A chain on each example, then `QAEvalChain.from_llm(llm).evaluate(examples, predictions)`. A second model grades predicted vs. expected answers (typically `CORRECT` / `INCORRECT`) so you are not limited to exact string match.
-
-**Question: Why not only exact match?**
-A correct paraphrase fails string equality. The eval chain judges **meaning**, which fits open-ended Q&A.
+**Question: How do you grade an answer that is not an exact string match?**
+Ask a model whether the prediction matches the expected answer in meaning. A correct paraphrase fails string equality. Compare runs in LangSmith so the grade sits next to the trace.
 
 ---
 
-## Part 7 — Agents
+## Part 6 — Agents
 
-### Tools and ReAct
+### Tools
 
 **Question: What is an agent?**
-A loop where the LLM is a **reasoning engine**: it chooses a **tool**, reads the tool's result, and repeats until it can answer. Unlike a chain, the number and order of steps are not fixed in advance.
+A model calling tools in a loop until it stops requesting tools. The number and order of steps are not fixed in advance. `create_agent` is the harness around that loop: the model, the tools, the system prompt, and optional middleware.
 
-**Question: How do you create an agent with built-in tools?**
-`tools = load_tools(["llm-math", "wikipedia"], llm=llm)` then `initialize_agent(tools, llm, agent=AgentType.CHAT_ZERO_SHOT_REACT_DESCRIPTION, handle_parsing_errors=True, verbose=True)`. `llm-math` does calculation; Wikipedia looks up facts. That helper still accepts the agent argument and builds `create_tool_calling_agent`, because the classic ReAct agent sends `stop` sequences these models reject. Run it with `agent.invoke({"input": ...})`.
+**Question: How do you build an agent?**
+Call `create_agent` with a `provider:model` id, the tools, and a `system_prompt`, then `invoke({"messages": [{"role": "user", "content": ...}]})`. The last message's `.text` is the answer, and earlier messages hold the tool calls and tool results. The older helper was `initialize_agent`.
 
-**Question: What does `CHAT_ZERO_SHOT_REACT_DESCRIPTION` mean?**
-The course name for a **ReAct** agent (reason, then act) that uses the chat model and each tool's **description** to pick a tool, with no few-shot tool-use examples. `06_agents.py` keeps the argument and does not build that agent. `create_tool_calling_agent` selects the tool through the tools API instead.
+**Question: How do you give the agent a tool?**
+Decorate a function with `@tool` from `langchain.tools`: the docstring is the description, and the type hints are the argument schema. For web search, use `TavilySearch` from `langchain_tavily` with `TAVILY_API_KEY` set, or a provider's built-in search or code tool. The older helper loaded `llm-math` and `wikipedia`.
 
-**Question: What is a Python agent?**
-`create_python_agent(llm, tool=PythonREPLTool(), verbose=True)` gives the model a Python REPL so it can write and run code (e.g., process a list) instead of guessing the result. It uses the same `create_tool_calling_agent` path as `initialize_agent`.
+**Question: Why does the tool docstring matter?**
+The model sees the name, the description, and the argument types. A vague docstring makes it skip the tool or call it at the wrong time.
 
-**Question: How do you add a custom tool?**
-Decorate a function with `@tool` and write a precise **docstring**. The agent uses that description to decide **when** to call it; the type hints describe the input. Register it by appending the function to the tools list.
-
-**Question: Why is the tool docstring so important?**
-The model never sees your Python. It only sees the name and description, so a vague docstring leads it to skip the tool or call it at the wrong time.
-
-**Question: Do agents always succeed?**
-No. They can pick the wrong tool, misparse an action, or conclude incorrectly. `handle_parsing_errors=True` recovers from some format mistakes, but you may still need to retry — the course treats agents as powerful but unfinished.
+**Question: When does an agent fail?**
+It can pick the wrong tool or stop on a weak conclusion. Read the tool messages in the result, and the LangSmith trace, when the answer is wrong. `bind_tools(..., tool_choice="any")` or `tool_choice` set to one tool's name forces a call, and only when the tools you bound include the one that request needs.
 
 ---
 
-## Part 8 — Conclusion
+## Part 7 — How the pieces fit
 
-### What you can build
+**Question: How do the pieces become an application?**
+Templates and structured output call the model, a checkpointer keeps the chat, chains fix a pipeline, a retriever adds private documents, an eval set checks quality, and `create_agent` chooses tools when the path is not known ahead of time.
 
-**Question: How do the pieces fit into an application?**
-Templates and parsers call models; memory keeps chat state; chains fix a pipeline; retrieval adds private data; eval checks quality; agents choose tools when the path is not known in advance. Combined, that is enough to build assistants and specialized chatbots in hours rather than weeks.
-
-**Question: How stable is the LangChain API?**
-The project moves quickly. The ideas (templates, parsers, memory, chains, retrieval, agents) stay; class names and import paths may change. Prefer the abstractions, and expect to update calls as the library evolves.
+**Question: What stays stable when class names move?**
+Prompts, structured output, memory, chains, retrieval, and agents stay. LangChain v1 keeps the old chain and memory classes in `langchain-classic`. New code uses the calls in this note.
 
 ---
 
@@ -259,33 +154,31 @@ The project moves quickly. The ideas (templates, parsers, memory, chains, retrie
 
 | Term | Meaning |
 | --- | --- |
-| LangChain | Open-source framework to compose LLM apps from modular components |
-| `ChatOpenAI` | Chat-model wrapper from `langchain_openai`; `model="gpt-5-nano"`, `temperature=1`; call with `.invoke(messages)` |
-| Prompt template | Reusable prompt with `{variables}`; `ChatPromptTemplate.from_template` |
-| Prompt workflow | model → template → `format_messages` → `invoke` → `content` (then parse) |
-| Output parser | Turns model text into a typed object (`StructuredOutputParser`) |
-| `ResponseSchema` | Name plus description of one field to extract |
-| Memory | Stored turns injected into the next prompt; the API itself is stateless |
-| `save_context` | Appends one `{"input"}` / `{"output"}` turn to `chat_memory` |
-| `load_memory_variables` | Returns `{"history": ...}` for the prompt template |
-| `memory.buffer` | Current history string (or messages if `return_messages=True`) |
-| `ConversationBufferMemory` | Full transcript; accurate, unbounded, can overflow the context window |
-| `ConversationBufferWindowMemory` | Last `k` exchanges only; older turns are dropped |
-| `ConversationTokenBufferMemory` | Recent messages until `max_token_limit` tokens; needs `llm` to count |
-| `ConversationSummaryMemory` | Running LLM summary of every turn; no raw transcript in the prompt |
-| `ConversationSummaryBufferMemory` | LLM summary of pruned turns plus recent raw messages |
-| `LLMChain` | Prompt plus model; the basic chain |
-| `SimpleSequentialChain` | One-in, one-out steps piped in order |
-| `SequentialChain` | Named inputs/outputs shared across steps |
-| Router / `MultiPromptChain` | LLM picks a destination chain or `DEFAULT` |
-| Embedding | Vector of meaning; similar text → similar vectors |
-| Vector store | `InMemoryVectorStore`; search with `similarity_search` or `as_retriever` |
-| `RetrievalQA` | Retriever plus LLM; `chain_type` packs documents into prompts |
-| Stuff / map-reduce / refine / map-rerank | One prompt vs. per-chunk then combine vs. sequential update vs. best score |
-| `QAGenerateChain` | LLM writes question–answer eval examples from documents |
-| `QAEvalChain` | LLM grades a predicted answer against an expected one |
-| `set_debug` | `langchain_core.globals.set_debug(True)` prints every chain step |
-| Agent | `create_tool_calling_agent` loop; the helpers are still named `initialize_agent` and `create_python_agent` |
-| `@tool` | Registers a function; the docstring is what the agent reads |
+| LangChain | Framework that composes chat models, tools, retrievers, and agents |
+| `init_chat_model` | Builds a chat model from a `provider:model` id |
+| `.text` | Concatenated text of a message |
+| Temperature | Higher varies the wording; `0` is the stable setting for extraction and grading |
+| `ChatPromptTemplate` | Message list with `{variables}`, filled by `invoke` |
+| `StrOutputParser` | Turns a model message into a string |
+| Structured output | `with_structured_output(Schema)` returns a schema instance |
+| Short-term memory | One conversation's messages, kept by a checkpointer and `thread_id` |
+| `InMemorySaver` | Process-local checkpointer |
+| Trim middleware | `@before_model` hook that drops older messages before the model call |
+| `SummarizationMiddleware` | Compresses older messages and keeps the recent ones |
+| Runnable | Anything with `invoke`, `stream`, and `batch`; steps connect with `\|` |
+| Router | Structured output picks a destination prompt |
+| Embedding | Vector of meaning; the query uses the same model as the index |
+| Retriever | `as_retriever()` then `invoke`; returns documents |
+| Stuff | All retrieved chunks go in one prompt |
+| Map-reduce | An answer per chunk, then a merge prompt |
+| Refine | Updates one running answer with each next chunk |
+| Map-rerank | Keeps the highest-scoring chunk answer |
+| Eval set | Question and expected-answer pairs, graded on meaning |
+| `create_agent` | Model, tools, system prompt, and optional middleware in a tool loop |
+| `@tool` | Function whose docstring and type hints the model reads |
+| `TavilySearch` | Maintained web-search tool; needs `TAVILY_API_KEY` |
+| `tool_choice` | `"any"` or a tool name forces a bound tool |
 
 ---
+
+*Study aid. The course supplies the outline. Commands, APIs, and practices in this file match current official documentation.*

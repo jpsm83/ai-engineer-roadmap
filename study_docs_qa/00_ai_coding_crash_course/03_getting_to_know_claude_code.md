@@ -1,148 +1,157 @@
-### Intro
+# AI Coding Crash Course — Getting to Know Claude Code — Q&A
+
+Fast-reference notes for Matt Pocock's *AI Coding Crash Course* (AI Hero).
+**The session → Prompting → IDE review → Checkpoints → Shell and permissions.**
+
+---
+
+## The session
 
 **Question: What is Claude Code?**
 A terminal **harness** around a Claude model. It adds filesystem tools, a Bash tool, search, permissions, context management, and checkpoints, which together make it a coding agent.
 
-**Question: Where does Claude Code run?**
-In your terminal, from the project root. It can also integrate with an IDE, but the core loop is the same: you type a request, the agent calls tools, and the result returns to the conversation.
+**Question: Where does a session start?**
+Run `claude` in the project directory. The harness loads project instructions and tool definitions before it sees your first message.
 
 **Question: What is the mental model for the session?**
-It is a conversation that accumulates tool results. Everything the agent reads or runs stays in the context until you clear or compact, so the session is a budget, not a free unlimited workspace.
-
-### Managing Your Claude Code Session
-
-**Question: How do you start a session?**
-Run `claude` in the project directory and type your first request. The harness loads the system prompt, project instructions, and tool definitions before it sees your message.
+It is a conversation that accumulates tool results. Everything the agent reads or runs stays in the context until you clear or compact, so the session is a budget.
 
 **Question: How do you keep a session focused?**
-Do one task per session. Unrelated work leaves residue that colours later answers, and starting a second task in the same session spends the smart zone on the first task's leftovers.
+Do one task per session. Unrelated work leaves residue that colors later answers, and a second task spends the sharp part of the window on the first task's leftovers.
 
 **Question: When should you clear?**
-When a task is finished, when the agent is looping on a polluted context, or when you are switching to unrelated work. `/clear` ends the session and starts empty.
+When the task is finished, when the agent is looping on a polluted context, or when you switch to unrelated work. `/clear` starts a new conversation with an empty context and leaves project memory in place.
 
 **Question: When should you compact?**
-At a phase boundary within the same task, when you need to preserve intent but free context. `/compact` summarises the session and seeds a fresh one.
+At a phase boundary inside the same task, when you need the intent and a smaller window. `/compact` summarizes the conversation so far. You can pass focus instructions, such as `/compact focus on the API changes`.
 
 **Question: How do you resume a past session?**
-Use `/resume` to pick a previous session from the list. Resuming brings back the stored history, but it also brings back the noise, so resume deliberately.
+`/resume` reopens a conversation by name or id, or opens the picker. Resume on purpose, because the stored history includes the noise.
 
-**Question: How do you inspect the session state?**
-Use `/status` for model, context usage, and session details, and `/context` where available to see what is occupying the window. Read the numbers instead of guessing.
+**Question: How do you inspect the session?**
+`/context` shows what is filling the window. `/context all` expands the breakdown. `/status` shows version, model, account, and connectivity.
+
+**Question: How do you see what a session costs?**
+`/usage` shows session cost and plan usage. `/cost` is an alias.
+
+**Question: How do you set effort?**
+`/effort` sets reasoning depth for the session. `ultrathink` asks for deeper reasoning on that one turn and leaves the session effort unchanged. `think`, `think hard`, and `think harder` are ordinary prompt text.
+
+**Question: How do you switch models?**
+`/model` switches the model and the conversation continues.
 
 **Question: How do you stop a turn that is going wrong?**
-Press Esc to interrupt, then redirect with a correction. Most harnesses also let you type while the agent works; the message is read when the current turn completes.
+`Esc` interrupts the current response or tool call and keeps the work already done. You can type the next message while Claude works, and Claude Code queues it until the turn ends, except commands such as `/status` and `/usage`, which run immediately.
 
-**Question: What is the difference between clearing and starting a new terminal?**
-`/clear` resets the conversation but keeps the project and harness state. A new terminal starts a new process; both give you a fresh context, but clearing is faster and keeps your setup.
+**Question: How do you leave?**
+`/exit` leaves Claude Code. `/clear` starts a new conversation in the same process, and `/resume` can reopen the one you left.
 
-### Prompting in the Terminal
+---
+
+## Prompting
 
 **Question: What makes a good terminal prompt?**
-State the goal, the relevant files or directories, the constraints, and the acceptance criteria. A specific request with a concrete check beats a broad instruction like "improve the app".
+State the goal, the relevant files, the constraints, and the acceptance criteria. A specific request with a concrete check beats a broad instruction such as "improve the app".
 
-**Question: Why give file paths in the prompt?**
-They act as **context pointers**: the agent knows where to look and spends fewer tool calls searching. Use paths to the real code rather than descriptions of where you think the code is.
+**Question: How do you point Claude at a file?**
+Type `@` and a path to include that file and open path autocomplete.
 
-**Question: Should you ask for a plan first?**
-For non-trivial work, yes. A short plan exposes assumptions before edits, and it gives you a place to correct the approach cheaply.
+**Question: How do you plan before editing?**
+Plan mode explores and writes a plan without editing source until you approve it, unless the session is already in `bypassPermissions`. Enter it with `/plan`, or cycle modes with `Shift+Tab`. On Windows, `Alt+M` cycles modes when the runtime does not enable VT input mode.
 
 **Question: How large should a request be?**
-Small enough to review and verify in one sitting. If the task spans several concerns, split it into steps or tickets instead of asking for everything at once.
+Small enough to review and verify in one sitting. If the task spans several concerns, split it into steps instead of asking for everything at once.
 
 **Question: What should you do when the agent asks a clarifying question?**
-Answer it directly and add the missing constraint. A clarifying question is cheaper than a wrong implementation, so do not punish it by saying "just do it".
+Answer it directly and add the missing constraint. A clarifying question is cheaper than a wrong implementation.
 
-**Question: How do you correct the agent effectively?**
-Point at the specific behaviour and the evidence: "this test fails because the handler returns `undefined`; preserve the existing error shape". Vague displeasure gives the model nothing to act on.
+**Question: How do you correct the agent?**
+Point at the specific behavior and the evidence, such as the failing check and the shape that must stay. Vague displeasure gives the model nothing to act on.
 
 **Question: Why does the agent sometimes ignore a constraint you gave earlier?**
-**Attention degradation**. The constraint is still in context but has less influence as the window fills; restate it near the work, or clear and reload with a smaller, focused context.
+**Attention degradation**. The constraint is still in context but has less influence as the window fills, so restate it next to the work, or clear and reload a smaller context.
 
-### Claude and Your IDE
+---
 
-**Question: How does Claude Code integrate with an IDE?**
-It can run in the IDE's integrated terminal or through an extension, so the agent shares the project and you can see diffs in the editor. The harness is still Claude Code; the IDE adds visibility.
+## IDE review
 
-**Question: What does the IDE integration help with?**
-Reviewing changes in a diff view, seeing the current file or selection, and jumping to the code the agent references. It reduces the friction of inspecting the **primary source**.
+**Question: How does Claude Code fit an IDE?**
+It can run in the IDE terminal, and `/ide` manages IDE integrations. The harness is still Claude Code, and the IDE adds a place to read the diff.
 
-**Question: Does the IDE change the model's abilities?**
-Not fundamentally. It changes the interface and the context you can share, but the tools, permissions, and context management still come from the harness.
+**Question: Why review the diff rather than the agent's summary?**
+`/diff` reviews the changes in the working tree. The diff is the **primary source**, and the summary is a **secondary source** written by the party being reviewed.
 
-**Question: Why review the diff in the IDE rather than the agent's summary?**
-The summary is a **secondary source** written by the party being reviewed. The diff is the **primary source**, and it is where unintended changes and missing edge cases show up.
+**Question: How do you steer from the editor?**
+Open the relevant file, select the function, and reference it with `@`. That gives the agent a precise target.
 
-**Question: How do you use the IDE to steer?**
-Open the relevant file, select the function, and reference it in the prompt. That gives the agent a precise target and reduces the chance it edits a similarly named file.
+---
 
-### Going Forwards and Backwards in Time
+## Checkpoints
 
-**Question: What is a checkpoint in Claude Code?**
-A restore point the harness creates as it works, capturing conversation and file state. It lets you rewind after a bad turn without manually undoing every change.
+**Question: What is a checkpoint?**
+A checkpoint is a restore point for the files Claude's edit tools changed. Keep durable history in Git, because a checkpoint is a harness snapshot of those edits.
 
 **Question: How do you rewind?**
-Use `/rewind` or the keyboard shortcut shown by your version, then choose the point to return to. The exact UI varies, so check `/help` if the shortcut is unfamiliar.
+`/rewind` opens the rewind menu, which can restore code, conversation, or both, or summarize part of the conversation. With an empty prompt, `Esc` twice opens the same menu. If the prompt already has text, the same keystroke clears that draft and Up recalls it.
 
-**Question: Does rewinding also revert Git commits?**
-No. Checkpoints are a harness feature, not a replacement for Git. Use `git diff`, `git status`, and commits for durable version control.
+**Question: When is rewinding the better move?**
+When a wrong turn has polluted the context or produced a confused diff. The menu puts the selected prompt back in the input so you can edit and resend it, and you should send that prompt before you exit so the rewind sticks.
 
-**Question: When is rewinding better than fixing forward?**
-When the agent has taken a wrong turn that polluted the context or produced a large, confused diff. Rewinding to before the mistake is often cheaper than untangling it.
+**Question: What can a rewind discard?**
+Any edit the checkpoint was holding, including work you wanted to keep. Commit or stash changes you have not reviewed before you restore code.
 
-**Question: What is the risk of rewinding?**
-You can lose work you wanted to keep. Commit or stash first if the session contains changes you have not reviewed, and treat checkpoints as a convenience, not a backup.
+---
 
-**Question: How do you go forward again after rewinding?**
-Re-send the request with the lesson learned, or resume from a later checkpoint if the harness kept it. Rewinding is a branch in your work, not a time machine for the provider's state.
-
-### Running Bash Commands
+## The shell
 
 **Question: How does Claude Code run shell commands?**
-Through the **Bash tool**. The model emits a tool call with a command, the harness checks permissions, executes it, and returns the output as a tool result.
+Through the **Bash tool**. The model emits a tool call, the harness checks permissions, runs the command, and returns the output as a tool result.
 
-**Question: What kinds of commands should the agent run?**
-Tests, type checks, lints, builds, `git diff`, and project scripts. These are **automated checks**: deterministic signals the agent can self-correct from.
+**Question: How do you run a command yourself inside the session?**
+Start the line with `!`. Claude Code runs the command and adds the command and its output to the conversation. Unless the session is in strict sandbox mode, that command runs outside the sandbox.
 
-**Question: Why is running tests so important?**
-The failure output lands in context with a file, line, and assertion, which is exactly what the agent needs to fix the problem. A passing test is evidence; a claim that tests pass is not.
+**Question: Which commands are worth running?**
+Tests, type checks, lints, builds, and `git diff`. These are **automated checks**: deterministic signals the agent can correct from.
 
-**Question: What should you do before approving a destructive command?**
-Read it. Watch for `rm`, force pushes, database resets, and commands that touch files outside the project. Approve only when the blast radius is clear.
+**Question: Why do test failures matter more than a claim that tests passed?**
+The failure output lands in context with a file, a line, and an assertion. A passing run is evidence, and a sentence that says the tests passed is not.
 
-**Question: How do you make common safe commands less interruptive?**
-Add them to the project or user permission allowlist, for example read-only `git` commands and the test script. Pre-approve the safe, frequent calls and keep prompts for the risky ones.
+**Question: What should you read before approving a destructive command?**
+The command itself. Watch for deletes, force pushes, database resets, and paths outside the project, and approve only when the blast radius is clear.
 
 **Question: Why does the agent sometimes say it ran a command when it did not?**
-The model can describe an action without emitting a tool call, or the harness can deny the call. Check the transcript for the tool call and its result, not just the prose.
+The model can describe an action without a tool call, or the harness can deny the call. Check the transcript for the tool call and its result.
 
-**Question: How do you inspect a long command's output?**
-Ask for the relevant lines, or have the agent write the output to a file and search it. Dumping a huge log into context is expensive and dilutes attention.
+**Question: How do you handle a huge command output?**
+Ask for the relevant lines, or have the agent write the output to a file and search it. A huge log in context is expensive and dilutes attention.
 
-### Permissions
+---
 
-**Question: What is a permission request?**
-A pause before a tool call that is not pre-approved. The harness shows the call, and you approve once, approve for the session, or deny it.
+## Permissions
 
-**Question: What happens when you deny a request?**
-The denial is returned to the model as a tool result. The agent can try a different approach, and you can attach a message to steer it toward the right one.
+**Question: What is a permission prompt?**
+A pause before a tool call the current mode and rules do not already allow. `Esc` on that prompt declines the call, and Claude can try a different approach. `Shift+Tab` on that prompt can allow the action for the rest of the session when that option is offered.
 
-**Question: What are the main permission modes?**
-Read-only or plan mode, the default that asks on writes and shell, accept-edits that auto-approves edits, and bypass or "YOLO" mode that auto-approves everything.
+**Question: What does each permission mode allow?**
+Cycle modes with `Shift+Tab`. On Windows, `Alt+M` cycles modes when the runtime does not enable VT input mode.
+- `default`, shown as Manual, prompts before edits and shell commands.
+- `acceptEdits` allows file edits and common filesystem commands such as `mkdir` and `mv`.
+- `plan` explores and writes a plan without editing source until you approve it, unless the session is already in `bypassPermissions`.
+- `auto` lets a classifier review actions, and it is the usual start for an interactive terminal or VS Code session.
+- `dontAsk` denies anything that would prompt, unless a mod you installed approves that call.
+- `bypassPermissions` allows everything and belongs only in an isolated environment. Deny rules still apply there.
 
-**Question: How do you choose a permission mode?**
-Match it to your trust and the blast radius. Use plan mode while shaping the approach, default for delicate edits, accept-edits once the agent understands the change, and bypass only inside a sandbox.
+**Question: How do you choose a mode?**
+Use `plan` while you are still deciding the approach, `default` for sensitive edits, `acceptEdits` once you are reviewing each edit, and `auto` when you want the classifier to take the prompts. Reserve `bypassPermissions` for a container or a VM.
 
-**Question: What is the danger of approving on autopilot?**
-Rubber-stamping gives you all the interruption with none of the protection. If you are not reading the prompts, tighten the allowlist or use a sandbox instead of pretending to review.
+**Question: How do you persist permission rules?**
+`/permissions` manages allow, ask, and deny rules. Project rules belong in `.claude/settings.json`, and user rules in `~/.claude/settings.json`.
 
-**Question: Why is a sandbox safer than unlimited approvals?**
-A **sandbox** limits what a bad call can reach, so you can widen permissions without betting the whole machine. Permissions ask before the action; a sandbox contains it if it runs.
+**Question: What should stay behind a prompt or a deny rule?**
+Destructive filesystem commands, force pushes, production database access, and anything that reads secrets out of the project. When you are unsure, leave the prompt in place.
 
-**Question: How do you persist permission settings?**
-Put allow and deny rules in the project or user settings file, such as `.claude/settings.json`. Commit project rules so the team shares the same safe defaults.
-
-**Question: What should always be denied or prompted?**
-Destructive filesystem commands, force pushes, production database access, secret exfiltration, and anything that leaves the sandbox. When in doubt, prompt.
+**Question: How does the sandbox fit?**
+`/sandbox` toggles sandbox mode on supported platforms. It limits what Claude's shell commands can reach, while permission rules decide whether a call runs at all.
 
 ---
 
@@ -151,18 +160,35 @@ Destructive filesystem commands, force pushes, production database access, secre
 | Term | Meaning |
 | --- | --- |
 | Claude Code | Terminal harness that turns Claude into a coding agent |
-| `/clear` | End the session and start with an empty context |
-| `/compact` | Summarise the session and continue in a fresh window |
-| `/resume` | Reopen a previous session |
-| `/rewind` | Return to an earlier checkpoint |
-| `/status` | Show model, context, and session details |
-| Checkpoint | Harness restore point for conversation and files |
-| Bash tool | Tool that runs shell commands and returns output |
-| Permission request | Approval prompt before an unapproved tool call |
-| Permission mode | Preset controlling which calls ask or auto-run |
-| Plan mode | Read-only mode that blocks edits and encourages research |
-| Accept-edits | Mode that auto-approves file edits |
-| Bypass mode | Mode that auto-approves all tool calls |
-| Sandbox | Isolated environment that limits blast radius |
+| `/clear` | New conversation with an empty context; project memory stays |
+| `/compact` | Summarize the conversation so far, with optional focus |
+| `/resume` | Reopen a conversation by name or id, or open the picker |
+| `/context` | Show what is filling the window |
+| `/status` | Version, model, account, and connectivity |
+| `/usage` | Session cost and plan usage; `/cost` is an alias |
+| `/effort` | Session reasoning depth; `ultrathink` is one turn |
+| `/model` | Switches the model and keeps the conversation |
+| `/plan` | Enter plan mode for the next task |
+| `Shift+Tab` | Cycle permission modes; `Alt+M` is the Windows fallback |
+| `Esc` | Interrupt the current response or tool call |
+| `/rewind` | Restore code, conversation, or both, or summarize part of the session |
+| Checkpoint | Restore point for files Claude's edit tools changed |
+| `/diff` | Review the working-tree changes |
+| `@` | Include a file path in the prompt |
+| `!` | Run a shell command and add its output to the conversation |
+| Bash tool | Tool that runs a shell command and returns the output |
+| `/permissions` | Manage allow, ask, and deny rules |
+| `default` | Manual mode: prompt before edits and shell commands |
+| `acceptEdits` | Allow file edits and common filesystem commands |
+| `plan` | Explore and write a plan without editing source until approved |
+| `auto` | Classifier reviews actions instead of prompting each time |
+| `dontAsk` | Deny anything that would have prompted |
+| `bypassPermissions` | Allow everything; isolated environments only |
+| `/sandbox` | Toggle sandbox mode on supported platforms |
+| `/exit` | Leave Claude Code |
+| Primary source | The diff, file, or raw tool result |
+| Secondary source | The agent's account of a primary source |
 
 ---
+
+*Study aid. The course supplies the outline. Commands, APIs, and practices in this file match current official documentation.*
