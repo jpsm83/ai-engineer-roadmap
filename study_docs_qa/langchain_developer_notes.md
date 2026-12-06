@@ -19,7 +19,7 @@ The v1 surface area is small on purpose:
 - An **agent** is a model calling tools in a loop until the task is done. `create_agent` is the harness around that loop: the prompt, the tools, and optional middleware.
 - A **retriever** returns documents relevant to a query. Retrieval-augmented generation (RAG) puts those documents into the prompt before the model answers.
 
-LangChain has JavaScript libraries as well. These notes use Python, which requires Python 3.10 or newer.
+LangChain has JavaScript libraries as well. These notes use Python, which requires Python 3.11 or newer.
 
 ### Why use it
 
@@ -57,11 +57,11 @@ source langchain_env/bin/activate
 
 pip install -U langchain
 pip install -U langchain-openai langchain-anthropic langchain-google-genai
-pip install -U langchain-ollama langchain-community langchain-text-splitters
-pip install -U langchain-tavily langchain-chroma faiss-cpu pypdf python-dotenv
+pip install -U langchain-ollama langchain-text-splitters
+pip install -U langchain-tavily langchain-chroma pypdf python-dotenv
 ```
 
-Install only the provider packages you call. `langchain` does not bundle OpenAI, Anthropic, or Google.
+Install only the provider packages you call. `langchain` does not bundle OpenAI, Anthropic, or Google. `langchain-community` is unmaintained, so these notes do not use it for new loaders or stores.
 
 ### Environment variables
 
@@ -74,10 +74,9 @@ GOOGLE_API_KEY=your_google_key
 TAVILY_API_KEY=your_tavily_key
 LANGSMITH_TRACING=true
 LANGSMITH_API_KEY=your_langsmith_key
-LANGSMITH_PROJECT=langchain-study
 ```
 
-`LANGSMITH_TRACING` is the current tracing switch. Older tutorials set `LANGCHAIN_TRACING_V2=true` and `LANGCHAIN_API_KEY`.
+`LANGSMITH_TRACING` is the current tracing switch. To attach traces to a registered agent, also set `LANGSMITH_AGENT_ID` and `LANGSMITH_AGENT_ENVIRONMENT`. Older tutorials set `LANGCHAIN_TRACING_V2=true` and `LANGCHAIN_API_KEY`. `LANGSMITH_PROJECT` is a legacy destination and conflicts with agent addressing.
 
 ```python
 from dotenv import load_dotenv
@@ -93,7 +92,7 @@ load_dotenv()
 from langchain.chat_models import init_chat_model
 
 model = init_chat_model("openai:gpt-6.1-sol", temperature=0)
-print(model.invoke("Reply with one word: ready").content)
+print(model.invoke("Reply with one word: ready").text)
 ```
 
 ### Project layout
@@ -116,11 +115,9 @@ langchain-openai
 langchain-anthropic
 langchain-google-genai
 langchain-ollama
-langchain-community
 langchain-text-splitters
 langchain-tavily
 langchain-chroma
-faiss-cpu
 pypdf
 python-dotenv
 ```
@@ -151,7 +148,7 @@ model = init_chat_model(
     max_retries=6,
 )
 response = model.invoke("Explain LangChain in simple words.")
-print(response.content)
+print(response.text)
 ```
 
 The same object supports three calls:
@@ -162,12 +159,12 @@ The same object supports three calls:
 
 ```python
 for chunk in model.stream("Name three uses of a vector store."):
-    print(chunk.content, end="", flush=True)
+    print(chunk.text, end="", flush=True)
 
 answers = model.batch(["Define RAG.", "Define an agent."])
 ```
 
-`response.content` is the text. `response.content_blocks` is the provider-neutral view of text, tool calls, and other blocks. Use `content_blocks` when you need that structure.
+`response.text` is the concatenated text. `response.content` is the raw payload. `response.content_blocks` is the provider-neutral view of text, tool calls, and other blocks. Use `content_blocks` when you need that structure.
 
 ### Parameters that matter
 
@@ -177,7 +174,7 @@ answers = model.batch(["Define RAG.", "Define an agent."])
 | temperature | Higher is more varied. Use `0` for extraction and graded answers |
 | max_tokens | Upper bound on the response |
 | timeout | Seconds before the call is cancelled |
-| max_retries | Retries for network errors, 429, and 5xx. A 401 is not retried |
+| max_retries | Retries for network errors, 429, and 5xx. A 401 or 404 is not retried. The default count depends on the integration |
 | api_key | Prefer the provider env var. Pass this only when you must |
 
 ### Providers
@@ -187,8 +184,8 @@ answers = model.batch(["Define RAG.", "Define an agent."])
 | OpenAI | `langchain-openai` | `openai:gpt-6.1-sol` | `langchain_openai.ChatOpenAI` |
 | Anthropic | `langchain-anthropic` | `anthropic:claude-sonnet-4-6` | `langchain_anthropic.ChatAnthropic` |
 | Google | `langchain-google-genai` | `google_genai:gemini-4-hydrogen` | `langchain_google_genai.ChatGoogleGenerativeAI` |
-| Ollama | `langchain-ollama` | `ollama:<local-model>` | `langchain_ollama.ChatOllama` |
-| Hugging Face | `langchain-huggingface` | model id with `model_provider="huggingface"` | `ChatHuggingFace` |
+| Ollama | `langchain-ollama` | the tag you pulled, passed to `ChatOllama` | `langchain_ollama.ChatOllama` |
+| Hugging Face | `langchain-huggingface` | model id with `model_provider="huggingface"` | `ChatHuggingFace(llm=HuggingFaceEndpoint(...))` |
 
 Switching providers is a different model string, not a different application shape.
 
@@ -205,7 +202,7 @@ flowchart TD
     INIT --> OAI["openai:gpt-6.1-sol"]
     INIT --> ANT["anthropic:claude-sonnet-4-6"]
     INIT --> GEM["google_genai:gemini-4-hydrogen"]
-    INIT --> OL["ollama:local-model"]
+    APP --> OL["ChatOllama"]
     OAI ~~~ ANT
     ANT ~~~ GEM
     GEM ~~~ OL
@@ -217,13 +214,13 @@ flowchart TD
 
 ### A local model with Ollama
 
-Run the Ollama server first, then call a model that is already pulled.
+Install Ollama, start it, and `ollama pull` the tag you will pass in. The chat guide's example tag is `gpt-oss:20b`.
 
 ```python
 from langchain_ollama import ChatOllama
 
-model = ChatOllama(model="llama3.2", base_url="http://localhost:11434")
-print(model.invoke("Explain RAG in simple words.").content)
+model = ChatOllama(model="gpt-oss:20b", temperature=0)
+print(model.invoke("Explain RAG in simple words.").text)
 ```
 
 ### Pass a model object when you need provider settings
@@ -249,7 +246,7 @@ response = model.invoke([
     SystemMessage("You are a helpful assistant."),
     HumanMessage("Explain embeddings in simple words."),
 ])
-print(response.content)
+print(response.text)
 ```
 
 A dict list is the same conversation:
@@ -283,25 +280,16 @@ print(messages.to_messages())
 Put a few input and output pairs in the message list when the format has to match an example.
 
 ```python
-from langchain_core.prompts import ChatPromptTemplate, FewShotChatMessagePromptTemplate
+from langchain.messages import AIMessage, HumanMessage, SystemMessage
 
-examples = [
-    {"input": "Python", "output": "A programming language."},
-    {"input": "LangChain", "output": "A framework for building LLM applications."},
+messages = [
+    SystemMessage("Answer in one short sentence."),
+    HumanMessage("Python"),
+    AIMessage("A programming language."),
+    HumanMessage("LangChain"),
+    AIMessage("A framework for building LLM applications."),
+    HumanMessage("What is an embedding?"),
 ]
-example_prompt = ChatPromptTemplate.from_messages([
-    ("human", "{input}"),
-    ("ai", "{output}"),
-])
-few_shot = FewShotChatMessagePromptTemplate(
-    example_prompt=example_prompt,
-    examples=examples,
-)
-prompt = ChatPromptTemplate.from_messages([
-    ("system", "Answer in one short sentence."),
-    few_shot,
-    ("human", "{question}"),
-])
 ```
 
 ### Prompt habits that change the answer
@@ -430,7 +418,7 @@ Restrict what the function can do. A calculator that calls `eval` on model text 
 
 ### Web search
 
-Use a maintained search integration. `TavilySearch` is the current Tavily tool. The community wrappers `DuckDuckGoSearchRun` and `SerpAPIWrapper` are the old path.
+Use a maintained search integration. `TavilySearch` is the current Tavily tool. The community wrappers `DuckDuckGoSearchRun` and `SerpAPIWrapper` are unmaintained.
 
 ```python
 from langchain_tavily import TavilySearch
@@ -480,7 +468,7 @@ agent = create_agent(
 result = agent.invoke({
     "messages": [{"role": "user", "content": "What is 25 * 4 + 10?"}]
 })
-print(result["messages"][-1].content)
+print(result["messages"][-1].text)
 ```
 
 The return value is the full message list. The last message is the answer. Earlier messages include the tool calls and tool results, which is what you inspect when the answer is wrong.
@@ -547,7 +535,7 @@ result = agent.invoke(
     {"messages": [{"role": "user", "content": "What is my name?"}]},
     config,
 )
-print(result["messages"][-1].content)
+print(result["messages"][-1].text)
 ```
 
 A new `thread_id` is a new conversation. `InMemorySaver` stores the thread in process memory. A production app uses a persistent checkpointer so a restart keeps the thread.
@@ -562,7 +550,7 @@ flowchart TD
 
 ### Long conversations
 
-`SummarizationMiddleware` replaces summary memory. It compresses older messages when a token or message limit is crossed and keeps the recent ones.
+`SummarizationMiddleware` replaces summary memory. It compresses older messages when a token or message limit is crossed and keeps the recent ones. To drop older turns instead of summarizing them, trim the message list in `@before_model` middleware before the model call.
 
 ```python
 from langchain.agents import create_agent
@@ -587,7 +575,8 @@ Facts that must survive every thread, such as a user preference, belong in a sto
 | Need | Current API |
 | --- | --- |
 | Remember this chat | `InMemorySaver` and a stable `thread_id` |
-| Cap a long chat | `SummarizationMiddleware` |
+| Drop older turns | `@before_model` middleware that trims the message list |
+| Keep a gist of a long chat | `SummarizationMiddleware` |
 | Remember a user across chats | A store keyed by user id |
 | Remember a document corpus | A vector store and a retriever |
 
@@ -595,23 +584,26 @@ Facts that must survive every thread, such as a user preference, belong in a sto
 
 A loader turns a file, page, or record into `Document` objects. Each document has `page_content` and `metadata`.
 
-```python
-from langchain_community.document_loaders import PyPDFLoader
-
-loader = PyPDFLoader("data/company_policy.pdf")
-docs = loader.load()
-print(f"Total pages: {len(docs)}")
-print(docs[0].page_content[:200])
-print(docs[0].metadata)
-```
+The loader index says the community PDF loaders (`PyPDFLoader`, `PyMuPDFLoader`, `PDFMinerLoader`, `PDFPlumberLoader`) should no longer be used. A partner loader such as `DoclingLoader` (`from langchain_docling.loader import DoclingLoader`, then `DoclingLoader(file_path=path)`) parses PDF and HTML. The semantic-search guide also builds one `Document` per page with `pypdf`:
 
 ```python
-from langchain_community.document_loaders import WebBaseLoader
+import pypdf
+from langchain_core.documents import Document
 
-pages = WebBaseLoader(["https://example.com/docs"]).load()
+def load_pdf_pages(file_path: str) -> list[Document]:
+    reader = pypdf.PdfReader(file_path)
+    return [
+        Document(
+            page_content=page.extract_text() or "",
+            metadata={"source": file_path, "page": i},
+        )
+        for i, page in enumerate(reader.pages)
+    ]
+
+docs = load_pdf_pages("data/company_policy.pdf")
 ```
 
-Other loaders in `langchain_community` cover text, CSV, directories, and JSON. Pick the loader that matches the file type so the metadata includes the source.
+Text you already have, including a Markdown file or a transcript, is a `Document` with that text in `page_content` and the origin in `metadata`.
 
 ### Splitting
 
@@ -664,7 +656,7 @@ flowchart TD
 
 ## 10. Embeddings and vector stores
 
-An embedding model turns text into a vector. Similar texts land near each other, which is what similarity search uses. The vector length depends on the model. OpenAI's `text-embedding-3-large` is a current default in the docs.
+An embedding model turns text into a vector. Similar texts land near each other, which is what similarity search uses. The vector length depends on the model. The semantic-search guide constructs `OpenAIEmbeddings(model="text-embedding-3-large")`. Cosine similarity is the metric that guide names. A store's numeric score can be a distance, so a higher score is not always a closer match.
 
 ```python
 from langchain_openai import OpenAIEmbeddings
@@ -673,12 +665,6 @@ embeddings = OpenAIEmbeddings(model="text-embedding-3-large")
 vector = embeddings.embed_query("What is LangChain?")
 ```
 
-| Metric | What it compares | Usual use |
-| --- | --- | --- |
-| Cosine similarity | Angle between vectors | Default for text embeddings |
-| Dot product | Angle and magnitude | Stores that normalize vectors first |
-| Euclidean distance | Straight-line distance | When magnitude itself is meaningful |
-
 ### One interface for every store
 
 | Method | What it does |
@@ -686,7 +672,6 @@ vector = embeddings.embed_query("What is LangChain?")
 | `add_documents` | Store documents and their vectors |
 | `similarity_search` | Return the nearest documents |
 | `similarity_search_with_score` | Return documents and scores |
-| `delete` | Remove documents by id |
 | `as_retriever` | Wrap the store as a `Runnable` |
 
 `InMemoryVectorStore` needs no extra service. Use it to learn the API, then switch the class when you need persistence or scale.
@@ -715,30 +700,13 @@ vector_store = Chroma(
 vector_store.add_documents(chunks)
 ```
 
-FAISS is still the in-process library used for a local index file:
-
-```python
-from langchain_community.vectorstores import FAISS
-
-vector_store = FAISS.from_documents(chunks, embeddings)
-vector_store.save_local("faiss_index")
-loaded = FAISS.load_local(
-    "faiss_index",
-    embeddings,
-    allow_dangerous_deserialization=True,
-)
-```
-
-`allow_dangerous_deserialization=True` loads a pickle. Use it only for an index this process wrote.
-
-Qdrant, Pinecone, Weaviate, and Milvus use their own integration packages (`langchain-qdrant`, and the matching package for each host). Construct the client the way that package's page shows, then call the same `add_documents` and `similarity_search` methods.
+Hosted and local stores use their own integration packages. The semantic-search guide also shows Qdrant (`QdrantVectorStore` in `langchain-qdrant`), Milvus, PGVector, and MongoDB Atlas. Construct the client the way that package's page shows, then call the same `add_documents` and `similarity_search` methods. FAISS examples live in unmaintained `langchain-community`; prefer `InMemoryVectorStore` or Chroma for new work.
 
 | Store | Runs where | Use it when |
 | --- | --- | --- |
 | `InMemoryVectorStore` | This process | Learning, tests, small corpora |
-| FAISS | This process, optional index file | A local index without a server |
 | Chroma | Local directory or server | A simple persistent project |
-| Qdrant, Pinecone, Weaviate, Milvus | Server or managed cloud | Production filters, scale, and uptime |
+| Qdrant, Milvus, PGVector, MongoDB Atlas | Server or managed cloud | Production filters, scale, and uptime |
 
 ```mermaid
 %%{init: {"flowchart": {"nodeSpacing": 10, "rankSpacing": 14, "diagramPadding": 2}}}%%
@@ -764,7 +732,7 @@ retriever = vector_store.as_retriever(
 docs = retriever.invoke("What is the leave policy?")
 ```
 
-`search_type` may be `"similarity"`, `"mmr"`, or `"similarity_score_threshold"`. `k` is how many chunks come back. Metadata filters, where the store supports them, look like `filter={"source": "policy.pdf"}` inside `search_kwargs`.
+`search_type` may be `"similarity"` (the default), `"mmr"`, or `"similarity_score_threshold"`. `k` in `search_kwargs` is how many chunks come back. Where a store supports metadata filters, pass the filter that store's page documents.
 
 ## 11. Retrieval-augmented generation
 
@@ -787,13 +755,14 @@ flowchart TD
 
 ### Index a PDF
 
+`load_pdf_pages` is the helper in the documents section.
+
 ```python
 from langchain_chroma import Chroma
-from langchain_community.document_loaders import PyPDFLoader
 from langchain_openai import OpenAIEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-docs = PyPDFLoader("data/company_policy.pdf").load()
+docs = load_pdf_pages("data/company_policy.pdf")
 chunks = RecursiveCharacterTextSplitter(
     chunk_size=1000,
     chunk_overlap=200,
@@ -870,7 +839,7 @@ agent = create_agent(
 result = agent.invoke({
     "messages": [{"role": "user", "content": "What is the leave policy?"}]
 })
-print(result["messages"][-1].content)
+print(result["messages"][-1].text)
 ```
 
 ### Knobs that change RAG quality
@@ -887,7 +856,7 @@ Clean source text, stable metadata, and a check that the retrieved chunks actual
 
 ## 12. Where the old names went
 
-`pip install langchain` at v1 does not export the classes below. They live in `langchain-classic` if you still have to run an old tutorial. New code should use the current column.
+`pip install langchain` at v1 does not export the chain and memory classes below. Those live in `langchain-classic` if you still have to run an old tutorial. New code should use the current column.
 
 | Old tutorial | Current code |
 | --- | --- |
@@ -899,12 +868,12 @@ Clean source text, stable metadata, and a check that the retrieved chunks actual
 | `from langchain.llms import OpenAI` | `init_chat_model("openai:...")` |
 | `from langchain.chat_models import ChatOpenAI` | `init_chat_model` or `from langchain_openai import ChatOpenAI` |
 | `from langchain_community.llms import Ollama` | `from langchain_ollama import ChatOllama` |
-| `from langchain.document_loaders import PyPDFLoader` | `from langchain_community.document_loaders import PyPDFLoader` |
-| `from langchain.vectorstores import FAISS` or `Chroma` | `langchain_community.vectorstores.FAISS` or `langchain_chroma.Chroma` |
+| `from langchain.vectorstores import FAISS` or `Chroma` | `langchain_chroma.Chroma` or `InMemoryVectorStore`. Community FAISS is unmaintained |
+| `from langchain.document_loaders import PyPDFLoader` | A partner loader such as `DoclingLoader`, or `pypdf` into `Document`. Community PDF loaders should no longer be used |
 | `from langchain.text_splitter import ...` | `from langchain_text_splitters import RecursiveCharacterTextSplitter` |
-| `DuckDuckGoSearchRun`, `SerpAPIWrapper` | `from langchain_tavily import TavilySearch`, or the provider's built-in search tool |
-| `response["text"]` or `response["output"]` | A parsed string, or `result["messages"][-1].content` for an agent |
-| `LANGCHAIN_TRACING_V2` | `LANGSMITH_TRACING=true` |
+| `DuckDuckGoSearchRun`, `SerpAPIWrapper` | `from langchain_tavily import TavilySearch`, or the provider's built-in search tool. Those community wrappers are unmaintained |
+| `response["text"]` or `response["output"]` | A parsed string, or `result["messages"][-1].text` for an agent |
+| `LANGCHAIN_TRACING_V2` | `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` |
 
 Two imports that look almost right and fail:
 

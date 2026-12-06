@@ -138,7 +138,7 @@ Top row runs offline (batch + incremental). Bottom row runs per request.
 
 ### 1.5 Step by Step
 
-1. Parse PDFs/HTML and keep metadatsource, date, ACL, section
+1. Parse PDFs/HTML and keep metadata: source, date, ACL, section
 2. Chunk by structure with 10-15% overlap; store parent doc id
 3. Embed in batches; build sharded HNSW / IVF-PQ index
 4. Query: rewrite, pre-filter by tenant/ACL, hybrid retrieve
@@ -155,7 +155,7 @@ AI Engineering Notebook | 4 / 179
 
 ### 1.7 Numbers & Metrics
 
-- 200M vectors × 1024 dims × 4 B ≈ 800 GB; int8 ≈ 200 GB; PQ ≈ 10-50 GB
+- 200M vectors × 1024 dims × 4 bytes = 819.2 GB; int8 is a quarter of that, 204.8 GB. Product quantization is smaller still; size it from the code width
 - Retrieval recall@100 ≥ 95%, nDCG@10 on a golden set
 - Latency budget: search ~100 ms, rerank ~150 ms, first token ~500 ms
 - Answer quality: faithfulness, citation accuracy
@@ -368,7 +368,7 @@ flowchart TD
 1. Parse with a layout-aware tool; keep numbering (8.2, 8.2(a))
 2. Split on headings/numbered clauses; merge tiny, sub-split long ones at (a)(b)(c)
 3. Prepend header: “MSA – Acme | §9.2 Indemnification”
-4. Metadatparty, effective date, governing law, clause type, version
+4. Metadata: party, effective date, governing law, clause type, version
 5. Store definitions as separate linked chunks
 6. Index child clauses; send parent section + neighbours to the LLM
 
@@ -420,7 +420,7 @@ Retrieval · Search
 
 - BM25: term frequency × word rarity. Exact lexical match
 - Dense: embeddings match meaning
-- Hybrid: run both, merge ranks with RRF: score = Σ 1 / (60 + rank)
+- Hybrid: run both, merge ranks with RRF. With the usual rank constant 60 and rank starting at 1: score = Σ 1 / (60 + rank)
 
 ### 4.3 Explained Properly
 
@@ -457,7 +457,7 @@ flowchart TD
 
 1. The same query goes to both retrievers at the same time.
 2. Each returns its own top 100 list.
-3. RRF gives each document 1 ÷ (60 + rank) from each list and adds them, so documents liked by both float to the top.
+3. RRF gives each document 1 ÷ (60 + rank) from each list, with rank starting at 1, and adds them, so documents liked by both float to the top.
 4. An optional reranker re-sorts the merged list and the best 8 go to the LLM.
 
 ### 4.5 When to Use Each
@@ -582,7 +582,7 @@ On 300 test queries, recall@5 goes from 71% to 86% and answer correctness from 7
 
 - Retrieval: nDCG@10, recall@5, MRR
 - End-to-end: correctness, faithfulness
-- Latency: typically +100-300 ms for 50-100 docs on GPU
+- Latency added by scoring the candidate set; measure p95 on your hardware
 - Significance: paired bootstrap or confidence interval
 
 AI Engineering Notebook | 16 / 179
@@ -673,11 +673,11 @@ Example: $100 → cache −25% = $75 → trim −30% = $52 → route 60% to a 10
 %%{init: {"flowchart": {"wrappingWidth": 240, "htmlLabels": true, "nodeSpacing": 12, "rankSpacing": 18, "padding": 6}}}%%
 flowchart TD
   n1["Prompt caching (stable prefix)<br/>Typical saving: Large discount on cached<br/>input tokens<br/>Risk: Low"]
-  n2["Response / semantic cache<br/>Typical saving: 20-40% of calls on<br/>repetitive traffic<br/>Risk: Stale or wrong hits"]
-  n3["Trim prompt and context<br/>Typical saving: 20-50% of input tokens<br/>Risk: Lost information"]
-  n4["Model routing<br/>Typical saving: 40-60%<br/>Risk: Misrouted hard queries"]
-  n5["Batch API for offline jobs<br/>Typical saving: About 50%<br/>Risk: Hours of latency"]
-  n6["Output limits, concise formats<br/>Typical saving: 10-30%<br/>Risk: Truncation"]
+  n2["Response / semantic cache<br/>Typical saving: Drops repeated calls;<br/>measure the hit rate<br/>Risk: Stale or wrong hits"]
+  n3["Trim prompt and context<br/>Typical saving: Fewer input tokens;<br/>measure what you remove<br/>Risk: Lost information"]
+  n4["Model routing<br/>Typical saving: Large if most traffic<br/>is easy; measure the mix<br/>Risk: Misrouted hard queries"]
+  n5["Batch API for offline jobs<br/>Typical saving: About 50% off<br/>synchronous rates<br/>Risk: Not interactive; about a day"]
+  n6["Output limits, concise formats<br/>Typical saving: Fewer output tokens;<br/>measure it<br/>Risk: Truncation"]
   n1 ~~~ n2
   n2 ~~~ n3
   n3 ~~~ n4
@@ -894,15 +894,15 @@ flowchart TD
 ### 8.5 Step by Step
 
 1. Key = embedding + scope (tenant, language, model, prompt version, doc version)
-2. Store in a vector index (Redis, pgvector, FAISS) with TTL
-3. Start τ ≈ 0.92-0.95 cosine; tune on labelled similar/different pairs
+2. Store the index in Redis or pgvector and set a TTL. With FAISS, delete expired keys in your own code
+3. Start with a high cosine threshold and tune it on labelled similar and different pairs
 4. Cache only safe answers: no PII, not personalized, not time-sensitive
 5. Log every lookup: hit/miss, score, latency, saved cost
 6. Sample hits for a judge or human check; invalidate on version change
 
 ### 8.6 Worked Example
 
-“How do I reset my password?” is cached. Later “I forgot my password, how do I change it” scores 0.95 and gets the cached answer in 30 ms instead of a 2 s LLM call. A question like “Reset the password for admin@acme” is user-specific, so it is never cached.
+“How do I reset my password?” is cached. Later “I forgot my password, how do I change it” scores above the threshold and returns the cached answer after an embedding lookup instead of a full model call. A question like “Reset the password for admin@acme” is user-specific, so it is never cached.
 
 AI Engineering Notebook | 25 / 179
 
@@ -913,7 +913,7 @@ AI Engineering Notebook | 25 / 179
 - Hit rate = hits ÷ lookups
 - Correct-hit rate from sampled hits (false hits < 1%)
 - Savings = hits × average call cost
-- Added latency: embed + lookup ≈ 10-50 ms
+- Added latency of the embed plus the lookup
 - Dashboard by intent and by score bucket
 
 ### 8.8 Pitfalls & Fixes
@@ -961,7 +961,7 @@ Cost · Routing
 
 Not every request needs the strongest model. Classifying an email or extracting a date is easy. Planning a multi-step analysis is hard. Routing means deciding, per request, which model is the cheapest one that is still good enough.
 
-A router can be simple rules, a small trained classifier, or a cascade: let the cheap model try first and escalate if a check says the answer is shaky. The hard path is often a reasoning model, not just a larger chat model. Send planning, math, and multi-step tool use there, and keep extraction and classification on the fast model. The router itself must be cheap and fast, otherwise it eats the savings.
+A router can be simple rules, a small trained classifier, or a cascade: let the cheap model try first and escalate if a check says the answer is shaky. Use a schema check or a judge for that check. Logprobs work only on models that still return them; a reasoning model often rejects logprobs while reasoning is on. The hard path is often a reasoning model, not just a larger chat model. Send planning, math, and multi-step tool use there, and keep extraction and classification on the fast model. The router itself must be cheap and fast, otherwise it eats the savings.
 
 AI Engineering Notebook | 27 / 179
 
@@ -1001,7 +1001,7 @@ flowchart TD
   n1["Rules<br/>How it works: Task type, length,<br/>keywords<br/>Pros / cons: Simple, fast; coarse"]
   n2["Small classifier<br/>How it works: Embeddings + logistic<br/>regression on labelled difficulty<br/>Pros / cons: Cheap, accurate with data"]
   n3["LLM router<br/>How it works: A small LLM labels<br/>difficulty<br/>Pros / cons: Flexible; adds cost and<br/>latency"]
-  n4["Cascade + verifier<br/>How it works: Schema validity, logprobs,<br/>judge score<br/>Pros / cons: Safe; extra calls on<br/>escalation"]
+  n4["Cascade + verifier<br/>How it works: Schema validity, a judge<br/>score, or logprobs when the model<br/>still returns them<br/>Pros / cons: Safe; extra calls on<br/>escalation"]
   n1 ~~~ n2
   n2 ~~~ n3
   n3 ~~~ n4
@@ -1029,7 +1029,7 @@ AI Engineering Notebook | 28 / 179
 - % traffic on the cheap model
 - Quality delta vs always-smart (target ≤ 1-2%)
 - Cost per task; escalation rate
-- Router latency < 20 ms; misroute rate on hard queries
+- Router latency, kept well below the model call; misroute rate on hard queries
 
 ### 9.9 Pitfalls & Fixes
 
@@ -1389,12 +1389,12 @@ Structured Output
 ### 13.2 Core Idea
 
 - Use layers: constrain generation, validate, repair, fall back
-- Constrained decoding makes invalid tokens impossible
+- Constrained decoding blocks schema-invalid tokens on a completed answer. Handle refusals and token-cap cutoffs in your own code
 - Business-rule validation still needed for meaning
 
 ### 13.3 Explained Properly
 
-Asking a model nicely to “return JSON” only makes valid JSON likely, not certain. To make it dependable you restrict generation itself. With structured outputs or grammar-constrained decoding, the system only lets the model pick tokens that keep the output valid for your schema. On a reasoning model, constrain the final object, not the thinking trace: use the provider's structured-output or tool schema so the parser never sees the trace.
+Asking a model nicely to “return JSON” only makes valid JSON likely, not certain. To make it dependable you restrict generation itself. With structured outputs or grammar-constrained decoding, the system only lets the model pick tokens that keep a completed answer valid for your schema. Constrain that answer with the provider's structured-output or tool schema so the parser never sees a reasoning trace. A refusal is a separate field and does not follow the schema. The output cap is `max_output_tokens` on the Responses API and `max_completion_tokens` on Chat Completions; the older name is `max_tokens`. On a reasoning model that cap includes reasoning tokens, so a limit sized only for the JSON can still cut the object off.
 
 But perfectly shaped JSON can still hold wrong values, such as a birth date in the future. So you also validate meaning with business rules, retry once with the error message, and keep a safe fallback.
 
@@ -1432,8 +1432,8 @@ flowchart TD
 %%{init: {"flowchart": {"wrappingWidth": 240, "htmlLabels": true, "nodeSpacing": 12, "rankSpacing": 18, "padding": 6}}}%%
 flowchart TD
   n1["Prompt only<br/>Guarantees: Nothing<br/>Notes: Fails at scale"]
-  n2["JSON mode<br/>Guarantees: Valid JSON syntax<br/>Notes: Not your schema"]
-  n3["Structured outputs / grammar-constrained<br/>decoding<br/>Guarantees: Valid JSON and schema<br/>Notes: Strongest; use provider feature<br/>or guided decoding in vLLM / Outlines"]
+  n2["JSON mode<br/>Guarantees: Valid JSON syntax<br/>Notes: Not your schema; the prompt<br/>must ask for JSON"]
+  n3["Structured outputs / grammar-constrained<br/>decoding<br/>Guarantees: Valid JSON and schema<br/>on a completed answer<br/>Notes: Strongest. Provider structured<br/>outputs, or vLLM structured outputs<br/>(xgrammar or guidance). Older name:<br/>guided decoding"]
   n4["Validate + retry<br/>Guarantees: Catches semantic errors<br/>Notes: Add on top, never instead"]
   n1 ~~~ n2
   n2 ~~~ n3
@@ -1455,26 +1455,26 @@ AI Engineering Notebook | 40 / 179
 
 ### 13.7 Worked Example
 
-Schem{name: string, age: integer between 0 and 120}. The model can never write age as “thirty”. If it writes age 250 (valid type, invalid value) the rule check fails and the retry message says “age must be 0 to 120”.
+Schema: {name: string, age: integer between 0 and 120}. The model can never write age as “thirty”. If it writes age 250 (valid type, invalid value) the rule check fails and the retry message says “age must be 0 to 120”.
 
 ### 13.8 Numbers & Metrics
 
 - Parse success rate (target 99.9%+)
 - Schema-valid rate and per-field accuracy
 - Retry rate and added latency
-- Truncation rate (max_tokens hit)
+- Truncation rate (output-token cap hit)
 
 ### 13.9 Pitfalls & Fixes
 
 - Relying on the prompt alone
-- max_tokens cuts the JSON in half
+- An output cap sized only for the JSON cuts a reasoning model's object off, because the cap includes reasoning tokens. The older parameter name is `max_tokens`
 - Deeply nested schemas reduce accuracy
 - Schema features the provider does not support
 - Assuming valid JSON means correct data
 
 ### 13.10 Interview Answer (30 sec)
 
-Constrain decoding to the schema, validate syntax and business rules, retry once with the error, then fall back safely. Constraints guarantee format; validation protects meaning.
+Constrain a completed answer to the schema, validate syntax and business rules, retry once with the error, then fall back safely. Handle refusals and an output-token cutoff outside the schema; validation protects meaning.
 
 — end of page 13 —
 
@@ -1564,7 +1564,7 @@ AI Engineering Notebook | 43 / 179
 1. Ground in retrieved sources or tools (DB, calculator), not memory
 2. Instruct: answer only from context, else say “I don't know”
 3. Require citations with quoted spans and verify they exist
-4. For a non-reasoning model, lower temperature on factual tasks. A reasoning model often ignores temperature, so narrow the task and check claims instead
+4. On a non-reasoning model, lower temperature for factual tasks. A reasoning model often rejects temperature while reasoning is on, so narrow the task and check claims instead
 5. Post-check claims; block or regenerate on failure
 6. Evaluate on unanswerable and adversarial questions
 7. Review a sampled slice of production answers
@@ -1780,7 +1780,7 @@ flowchart TD
   n2["Verbosity<br/>What happens: Longer looks better<br/>Mitigation: Rubric penalizes padding;<br/>control length"]
   n3["Self-preference<br/>What happens: Favors its own model's<br/>style<br/>Mitigation: Use a different model family<br/>or an ensemble"]
   n4["Leniency / drift<br/>What happens: Scores inflate<br/>Mitigation: Anchor examples, binary<br/>criteria"]
-  n5["Inconsistency<br/>What happens: Different score on rerun<br/>Mitigation: Temperature 0, majority vote<br/>of samples"]
+  n5["Inconsistency<br/>What happens: Different score on rerun<br/>Mitigation: Temperature 0 when the<br/>judge accepts it; otherwise hold<br/>effort fixed and take a majority vote"]
   n1 ~~~ n2
   n2 ~~~ n3
   n3 ~~~ n4
@@ -1954,8 +1954,7 @@ Security · Privacy
 ### 18.1 The Problem
 
 - Prompts contain names, emails, phone numbers, IDs, card numbers
-- Sending them to third-party models or logs creates compliance risk (GDPR,
-- HIPAA)
+- Sending them to third-party models or logs creates compliance risk (GDPR, HIPAA)
 - Naive removal also destroys meaning
 
 ### 18.2 Core Idea
@@ -2232,12 +2231,12 @@ flowchart TD
 
 ### 20.5 Step by Step
 
-1. Clean datquality over quantity; dedupe; consistent format
+1. Clean data: quality over quantity; dedupe; consistent format
 2. Hold out ~10% validation and a separate test set
 3. Pick a 1-8B instruct base with a suitable license
 4. Apply the model's chat template; train loss on assistant tokens only
-5. Config: r=16 (8-64), α=32, dropout 0.05, target q,k,v,o (+MLP), LR 1e-4 to 2e-4, 2-3 epochs
-6. Train with PEFT/TRL (+ bitsandbytes for QLoRA); watch validation loss
+5. Config: TRL defaults are r=16 and α=32 (PEFT's `LoraConfig` defaults are r=8 and α=8), dropout 0.05, `target_modules="all-linear"`, learning rate about 2e-4, 2-3 epochs. Default scaling is α/r; rank-stabilized LoRA uses α/√r
+6. Train with PEFT/TRL and bitsandbytes 4-bit for QLoRA (NF4 is the documented quant type); watch validation loss
 7. Evaluate on test vs the prompted base model using task metrics
 8. Merge into the base, or serve the adapter dynamically. vLLM and SGLang both load LoRA adapters at serve time
 
@@ -2252,7 +2251,7 @@ AI Engineering Notebook | 62 / 179
 ### 20.7 Numbers & Metrics
 
 - Trainable params < 1%
-- 7B with QLoRA typically fits on one 24 GB GPU
+- A 7B model with QLoRA fits on one consumer GPU; measure memory for your sequence length and batch size
 - 5K × ~500 tokens × 3 epochs ≈ 7.5M tokens: minutes to a few hours
 - Task metric (F1 / accuracy / judge score) vs baseline
 - Train vs validation loss gap
@@ -2364,8 +2363,8 @@ A 70B model in BF16 or FP16 needs 140 GB for weights alone, so two 80 GB GPUs le
 
 ### 21.8 Numbers & Metrics
 
-- KV per token = 2 × layers × kv_heads × head_dim × bytes. Recompute it per model. Llama-3-70B at FP16 is 2×80×8×128×2 ≈ 0.32 MB/token, so 4K tokens is about 1.3 GB per chat. A model with more KV heads or layers costs more
-- Weights only: 70B is about 140 GB in BF16/FP16, about 70 GB in FP8, and about 35-40 GB in 4-bit. Activations and the KV cache sit on top of that
+- KV per token = 2 × layers × kv_heads × head_dim × bytes. Recompute it per model. Llama-3-70B at FP16 is 2×80×8×128×2 = 327,680 bytes per token, so 4K tokens is about 1.34 GB per chat. A model with more KV heads or layers costs more
+- Weights only: 70B is about 140 GB in BF16/FP16, about 70 GB in FP8, and about 35 GB in packed 4-bit before scale metadata. Activations and the KV cache sit on top of that
 - Tokens/sec per GPU, TTFT and inter-token latency p95
 - $ per 1M tokens; quality delta after quantization
 
@@ -2471,7 +2470,7 @@ AI Engineering Notebook | 69 / 179
 ### 22.6 Step by Step
 
 1. Return a streaming response with the headers above
-2. Format events: id: 17 newline dat{token} blank line; flush each chunk
+2. Format events: `id: 17`, then `data: {token}`, then a blank line; flush each chunk
 3. Disable gzip and buffering on the proxy for this route
 4. Detect disconnect (abort signal / is_disconnected) and cancel the upstream call
 5. To support resume, append tokens to Redis keyed by message id; replay after Last-Event-ID
@@ -2493,7 +2492,7 @@ On a train the user's phone loses signal at token 120. After reconnecting it sen
 ### 22.9 Pitfalls & Fixes
 
 - CDN or proxy buffering, so nothing streams
-- No heartbeat → 60 s idle timeout
+- No heartbeat, so an idle proxy drops the stream
 - Generation continues after the user left
 - Duplicate or missing tokens without event ids
 - Deploys that kill streams: use connection draining
