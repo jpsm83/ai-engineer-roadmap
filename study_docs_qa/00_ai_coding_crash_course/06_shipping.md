@@ -5,7 +5,7 @@ Fast-reference notes for Matt Pocock's *AI Coding Crash Course* (AI Hero).
 
 ---
 
-## Large work
+## Part 1 — Large work
 
 **Question: Why can't a massive task be done in one session?**
 The context fills, attention degrades, and the agent slips into the dumb zone before the work is done. Big work has to be split across sessions.
@@ -21,7 +21,7 @@ A setup where a trigger, such as a labeled issue or a failing check, starts a se
 
 ---
 
-## The issue tracker
+## Part 2 — The issue tracker
 
 **Question: Why does the agent need a tracker?**
 The tracker is where the spec and the tickets live. A fresh session needs a durable place to read the work, its status, and what it is waiting on.
@@ -34,7 +34,7 @@ A dependency between tickets: one cannot start until another is done. The ticket
 
 ---
 
-## Specs
+## Part 3 — Specs
 
 **Question: What is a spec?**
 A **handoff artifact** for a multi-session piece of work: what is being built, the constraints, the decisions so far, and the tickets with their status.
@@ -56,7 +56,7 @@ The refusals are often the most useful lines. They stop the agent from quietly a
 
 ---
 
-## Tickets
+## Part 4 — Tickets
 
 **Question: What is a ticket?**
 A **handoff artifact** for one session. It has a goal, acceptance criteria, context pointers, and blocking edges to other tickets.
@@ -84,7 +84,7 @@ Read the breakdown before you publish it. Merge tickets that only make sense tog
 
 ---
 
-## Execution
+## Part 5 — Execution
 
 **Question: How do you execute a ticket?**
 Start a fresh session, point it at the ticket, read the files it names, implement in small steps, run the checks, and review the diff with `/diff`. Then update the ticket's status.
@@ -103,7 +103,7 @@ Write a failing test at the agreed seam, make it pass, then refactor. The loop g
 
 ---
 
-## After the work ships
+## Part 6 — After the work ships
 
 **Question: Should a spec be kept forever?**
 No. It is a snapshot of what you knew when the work started, and it goes stale as implementation teaches you more. Treat it as disposable once the work has shipped.
@@ -119,7 +119,7 @@ Agents trust the documents you give them. A stale spec is a confident false prem
 
 ---
 
-## Rerouting
+## Part 7 — Rerouting
 
 **Question: What should you do when the goal changes mid-build?**
 Update the spec to the new destination, grill the parts that are now unclear, and delete or rewrite the unfinished tickets. Keep completed work that still serves the new destination.
@@ -132,7 +132,7 @@ Keep them when they still serve the new destination. Mark the others superseded 
 
 ---
 
-## Goals
+## Part 8 — Goals
 
 **Question: What does `/goal` do?**
 `/goal` keeps Claude working across turns until the condition is met. With no argument it shows the current goal, and `/goal clear` removes it. The course used it as a reminder of done.
@@ -145,7 +145,7 @@ State the check and the constraints, such as "the export includes these columns,
 
 ---
 
-## Standards
+## Part 9 — Standards
 
 **Question: Why do standards matter more once an agent is writing?**
 Agents produce volume, and volume amplifies inconsistency. Standards keep the codebase navigable and make the output easier to review.
@@ -164,7 +164,7 @@ Automated checks catch what can be asserted. A person decides whether the change
 
 ---
 
-## Parallel work
+## Part 10 — Parallel work
 
 **Question: How do you run several tickets at once?**
 Give each ticket its own checkout so the sessions do not share a working tree. `/batch` splits a large change into independent units and, after you approve, runs each one in its own worktree. The course skill was `/implement-spec`.

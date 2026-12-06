@@ -5,7 +5,7 @@ Fast-reference notes for Matt Pocock's *AI Coding Crash Course* (AI Hero).
 
 ---
 
-## Starting context
+## Part 1 — Starting context
 
 **Question: What is loaded before your first message?**
 The **system prompt**, project instructions such as `CLAUDE.md` or `AGENTS.md`, and tool definitions. You pay for that prefix on every request.
@@ -21,7 +21,7 @@ Only instructions that apply to every session: build and test commands, hard con
 
 ---
 
-## Context bloat
+## Part 2 — Context bloat
 
 **Question: What counts as context bloat?**
 Unused MCP servers, verbose instruction files, irrelevant skills, large tool schemas, pasted documentation, and stale tool results. Anything loaded that does not serve the current task is bloat.
@@ -40,7 +40,7 @@ The size and relevance of the context. If the window is full of stale tool outpu
 
 ---
 
-## Exploration
+## Part 3 — Exploration
 
 **Question: Why explore the codebase before changing it?**
 The agent needs the existing patterns, types, routes, and tests. Without that reading it reinvents helpers, duplicates logic, and ignores conventions the project already enforces.
@@ -59,23 +59,23 @@ Ask it to describe the data flow in its own words, then check that description a
 
 ---
 
-## A teaching skill
+## Part 4 — A project skill
 
-**Question: How do you keep a learning project across sessions?**
-Put the mission, the sources, and the lessons in files the next session can read. The course's skill for that workspace is `/teach`.
+**Question: How does a project skill show the agent how this repo works?**
+A project skill is `.claude/skills/<name>/SKILL.md` in the repository. The description says when to load it, and the body holds the layout, commands, and constraints for this repo. You run it as `/<name>`, and the body loads only then.
 
-**Question: When is a teaching workspace the right tool?**
-When learning is the project: an unfamiliar codebase, a framework, a language, or a new stack. It is the wrong tool for a single explanation inside a working session.
+**Question: When is a project skill the right place for that knowledge?**
+When the next session needs how this repository works, and that procedure is too long for `CLAUDE.md`. A one-off explanation inside a working session does not need its own skill.
 
 **Question: Why not trust the model's memory of the topic?**
 **Parametric knowledge** is untrusted for a subject you are learning. Record the sources on disk, and read the primary source yourself.
 
-**Question: How does a teaching workspace survive a new session?**
-The mission, the sources, and the lessons are files. A fresh session continues from those files instead of from whatever is left of the previous conversation.
+**Question: How does that knowledge survive a new session?**
+The skill, the sources, and the notes are files. A fresh session continues from those files instead of from whatever is left of the previous conversation.
 
 ---
 
-## Building a feature
+## Part 5 — Building a feature
 
 **Question: What is the feature-building loop?**
 Explore the relevant code, agree the approach, implement in small steps, run the checks, and review the diff. Repeat until the feature is done and verified.
@@ -94,7 +94,7 @@ Letting the agent build the whole feature in one turn. The context fills, the re
 
 ---
 
-## Plan mode and grilling
+## Part 6 — Plan mode and grilling
 
 **Question: What is plan mode?**
 Plan mode explores and writes a plan without editing source until you approve it, unless the session is already in `bypassPermissions`. Enter it with `/plan`, or cycle modes with `Shift+Tab`. On Windows, `Alt+M` cycles modes when the runtime does not enable VT input mode.
@@ -122,7 +122,7 @@ Passivity. If you agree to every recommendation, you end up with a plan the agen
 
 ---
 
-## Compaction and handoff
+## Part 7 — Compaction and handoff
 
 **Question: What is compaction?**
 `/compact` summarizes the conversation so far. You can pass focus instructions, such as `/compact focus on the API changes`. The summary is a **secondary source**, so whatever it leaves out is gone from the context.
@@ -159,7 +159,7 @@ Start the fresh session by pointing at the path and asking it to read the file, 
 
 ---
 
-## Choosing a carry method
+## Part 8 — Choosing a carry method
 
 **Question: What does each carry method preserve?**
 `/clear` keeps nothing from the conversation, only files on disk. `/compact` keeps a summary of the intent in the same task. A handoff writes a portable file, and a subagent keeps the parent's context by returning only a report.
@@ -172,7 +172,7 @@ They manage the context budget. Pushing through a bloated session because none o
 
 ---
 
-## Auto-compaction
+## Part 9 — Auto-compaction
 
 **Question: What is auto-compaction?**
 Compaction Claude Code runs on its own as the context approaches the auto-compact window. The summary is chosen at a moment you did not pick, which may be the middle of a change.

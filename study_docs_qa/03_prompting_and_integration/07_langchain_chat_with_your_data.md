@@ -95,10 +95,10 @@ A search that keeps hits relevant and different from each other. `max_marginal_r
 Pass the metadata filter that store's search accepts, on fields the loader wrote, such as source or page. Only matching chunks are eligible.
 
 **Question: What is a self-query retriever?**
-A retriever that asks the model to split the question into a search string and a metadata filter, then runs that search. `SelfQueryRetriever.from_llm` in `langchain_classic.retrievers.self_query.base` takes the model, the store, a content description, and one `AttributeInfo` (`name`, `description`, `type`) from `langchain_classic.chains.query_constructor.schema` per metadata field. When you already know the constraint, pass that store's metadata filter on the search yourself.
+A retriever that turns a question into a search string plus a metadata filter. Pass a known constraint as that store's filter on the retriever (`as_retriever(search_kwargs={"filter": ...})`, using the filter shape that store documents); when the model should choose the scope, expose the filter as a tool argument and pass it to `similarity_search`. The older helper was `SelfQueryRetriever` in `langchain-classic`.
 
 **Question: What is contextual compression, and what does it cost?**
-After a broad retrieval, a reranker keeps the passages that bear on the question, which costs an extra scoring pass. `ContextualCompressionRetriever` in `langchain-classic` takes a `base_retriever` and a `base_compressor` such as a cross-encoder reranker; pair it with MMR when the short hits are still near-duplicates. The older compressor was an LLM extractor.
+After a broad retrieval, a reranker keeps the passages that bear on the question, which costs an extra scoring pass. Fetch a wide set with `similarity_search`, then call `compress_documents` on a reranker such as `CohereRerank` (take the model id from that provider's current list), and pair it with MMR when the hits are near-duplicates. The older wrapper was `ContextualCompressionRetriever` in `langchain-classic`.
 
 **Question: Does every retriever have to be a vector store?**
 A retriever only has to accept a query and return documents. Keyword search and other external sources fit the same `invoke` shape.
