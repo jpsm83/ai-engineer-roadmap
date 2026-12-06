@@ -1,5 +1,8 @@
 # Finetuning Large Language Models — Q&A
 
+Fast-reference notes for Sharon Zhou's *Finetuning Large Language Models* (DeepLearning.AI).
+**Why finetune → where it fits → instruction finetuning → data preparation → training → evaluation → getting started.**
+
 ---
 
 ## Part 1 — Why Finetune
@@ -34,19 +37,16 @@ It can, but that is not its strength. Facts injected by finetuning can become st
 Prompt engineering → RAG → finetuning → pretraining, in increasing order of data, compute, and commitment. Cheaper options should be tried first.
 
 **Question: What is pretraining?**
-Training a model from scratch on massive general text to learn language and world patterns. It is enormously expensive and is not what this course teaches.
+Training a model from scratch on massive general text to learn language and world patterns. It is enormously expensive and is not how you adapt a model you already have.
 
 **Question: How does finetuning differ from pretraining?**
-Pretraining starts from random weights on broad data; finetuning starts from a pretrained model on a smaller, targeted dataset. Finetuning reuses the model's existing language ability instead of rebuilding it.
-
-**Question: Why does starting from a pretrained model matter?**
-The model already understands language, so you only teach the specific behavior or task. That cuts the required data and compute by orders of magnitude.
+Pretraining starts from random weights on broad data; finetuning starts from a pretrained model on a smaller, targeted dataset. The model already understands language, so you only teach the new behavior, which cuts the data and compute required.
 
 **Question: Are RAG and finetuning mutually exclusive?**
 No — they are complementary. A common production pattern retrieves current facts with RAG and uses finetuning to enforce response style and format.
 
 **Question: Should you finetune a base model or an instruction-tuned model?**
-A base model only predicts the next token; an instruction-tuned model has already learned to follow directions. `01_finetuned_vs_non_finetuned.py` compares `meta-llama/Llama-2-7b-hf` with `meta-llama/Llama-2-7b-chat-hf` through `BasicModelRunner`. The local training run starts from the base `EleutherAI/pythia-70m`.
+A base model only predicts the next token; an instruction-tuned model has already learned to follow directions. Start from a current checkpoint that already has the behavior you want to keep, and take the id from the provider's model list.
 
 ---
 
@@ -58,16 +58,13 @@ A base model only predicts the next token; an instruction-tuned model has alread
 Training on pairs of an instruction and a desired response so the model learns to follow that kind of request. It is a form of supervised finetuning (SFT).
 
 **Question: What does an instruction example contain?**
-`lamini_docs.jsonl` stores a `question` and an `answer`. The scripts also recognize `instruction`/`response` and `input`/`output` when those column names appear.
+A request and the desired response, as a `messages` list or a prompt-completion pair. The trainer applies the model's chat template to conversational examples.
 
 **Question: Why use a prompt template?**
-The template fixes how the question and answer are framed. `prompt_template_q` ends at `### Answer:` so the model learns to generate the answer. `prompt_template_qa` includes `{answer}` in one `text` string. Use the same template at inference.
-
-**Question: What template do the scripts use?**
-`### Question:` and `### Answer:`, not an Alpaca `### Instruction:` / `### Response:` wrapper. The chat comparison uses Llama 2's `[INST] ... [/INST]` around the same prompt.
+Use the model's chat template, the same way at training and at inference. A hand-written `### Question:` / `### Answer:` block or an `[INST]` wrapper is an older pattern.
 
 **Question: What is full finetuning?**
-Updating all of the model's weights. The local script does this: `AutoModelForCausalLM.from_pretrained("EleutherAI/pythia-70m")` and a Hugging Face `Trainer` for `max_steps=3`. It saves a full checkpoint under `lamini_docs_3_steps/final`, not a LoRA adapter.
+Updating every weight and saving a full checkpoint.
 
 **Question: What is parameter-efficient finetuning (PEFT)?**
 Freezing most of the base model and training a small set of added parameters. It cuts memory and storage and lets many task adapters share one base model.
@@ -94,13 +91,13 @@ Often hundreds to a few thousand high-quality examples for a narrow task. Qualit
 It is accurate, relevant to the target task, consistent in format, and representative of real inputs. Remove duplicates, contradictions, and low-effort responses.
 
 **Question: How should the data be split?**
-`train_test_split(test_size=0.1, shuffle=True, seed=123)` holds out 10% after tokenization. Train on the rest. The published Hub set `lamini/lamini_docs` already has `train` and `test` splits. Report final results on data that was not used to fit the weights.
+Hold out a test portion before you judge the model, and do not use it to fit the weights. Use a validation split to tune, and report the final result on the untouched test split.
 
 **Question: Why must the format match at inference?**
 The model learns the exact prompt structure it saw during training. A different template at inference shifts the input distribution and degrades output.
 
 **Question: What happens during tokenization?**
-`AutoTokenizer.from_pretrained("EleutherAI/pythia-70m")` turns text into `input_ids`. The script sets `pad_token` to `eos_token`, `truncation_side = "left"`, and `max_length` 2048. Long examples are cut, so important content must fit.
+The model's tokenizer turns text into ids. If it has no pad token, set the pad token to the end-of-sequence token, and truncate to the model's maximum length so the response still fits.
 
 **Question: What is a common data pitfall?**
 **Leakage** — validation or test examples appearing in training. It inflates scores and hides real generalization problems.
@@ -112,22 +109,22 @@ The model learns the exact prompt structure it saw during training. A different 
 ### Training the model
 
 **Question: What are the steps to train?**
-(1) `AutoTokenizer.from_pretrained` and `AutoModelForCausalLM.from_pretrained` on `EleutherAI/pythia-70m`, with `tokenizer.pad_token = tokenizer.eos_token`. (2) `tokenize_and_split_data` on `lamini_docs.jsonl`. (3) `TrainingArguments`. (4) `trainer.train()`. (5) `trainer.save_model`. Hosted calls use `BasicModelRunner` when Lamini credentials are set.
+(1) Load the tokenizer and a causal language model from a current checkpoint. (2) Put examples in a `messages` list or a prompt-completion pair. (3) Train with TRL's `SFTTrainer`. (4) Save the full checkpoint or the adapter. A plain Hugging Face `Trainer` is the older general trainer.
 
 **Question: What loss does instruction finetuning use?**
 Causal language modeling loss — the negative log-likelihood of each next token given the preceding tokens. The model learns to predict the response token by token.
 
 **Question: Should loss be computed on the instruction tokens?**
-The useful signal is the response, so many recipes mask the prompt tokens. These scripts do not: `add_column("labels", tokenized_dataset["input_ids"])` copies every token, and the causal model shifts them internally.
+The useful signal is the response. On a prompt-completion dataset, TRL's `SFTTrainer` computes loss on the completion only (`completion_only_loss` defaults to true); on a conversational dataset, set `assistant_only_loss=True` so user turns are ignored. Copying every token into `labels` is the older pattern.
 
 **Question: What are the key training hyperparameters?**
-`TrainingArguments` in the script sets `learning_rate=1.0e-5`, `num_train_epochs=1`, `max_steps=3`, `per_device_train_batch_size=1`, `warmup_steps=1`, `optim="adafactor"`, `gradient_accumulation_steps=4`, and `max_length=2048`. `max_steps` overrides the epoch count.
+Learning rate, epochs, batch size, and gradient accumulation. For LoRA, also rank and alpha. Judge them by validation loss and sample quality, not by a fixed step count.
 
 **Question: What learning rate is appropriate?**
-The script uses `1.0e-5`, small relative to pretraining, so the model adapts without forgetting. Too high destabilizes training; too low barely changes behavior.
+Use a small rate for a full finetune so the model adapts without forgetting, and a higher rate for LoRA because only the new adapters train. Too high destabilizes training; too low barely changes behavior.
 
 **Question: How many epochs should you train?**
-The script sets `num_train_epochs=1` and stops after `max_steps=3` so the lesson stays short. More epochs raise the risk of overfitting on a small dataset.
+Often one pass is enough. More epochs raise the risk of overfitting on a small dataset. Stop when validation loss or sample quality stops improving.
 
 **Question: What is overfitting and how do you spot it?**
 The model memorizes training examples instead of generalizing. Training loss keeps falling while validation loss flattens or rises.
@@ -136,10 +133,10 @@ The model memorizes training examples instead of generalizing. Training loss kee
 Training and validation loss curves, plus sample generations. Falling training loss with worsening samples signals a problem even when the number looks good.
 
 **Question: What is a checkpoint?**
-A saved snapshot of the weights. `trainer.save_model` writes `lamini_docs_3_steps/final`. `save_steps=120` and `save_total_limit=1` control intermediate saves. The longer comparison model is `lamini/lamini_docs_finetuned` on the Hub.
+A saved snapshot of the weights or of the adapter. Save during training so you can return to the best point, and keep the base model id next to an adapter so you can load them together.
 
 **Question: What does LoRA change during training?**
-Only the adapter matrices receive gradients; the base weights stay frozen. The saved artifact is the small adapter, not a full model copy. The scripts in this folder do not use LoRA; their `Trainer` updates every weight of `pythia-70m`.
+Only the adapter matrices receive gradients; the base weights stay frozen. The saved artifact is the small adapter, not a full model copy.
 
 ---
 
@@ -151,10 +148,10 @@ Only the adapter matrices receive gradients; the base weights stay frozen. The s
 Lower training loss does not prove better behavior on real inputs. Evaluation shows whether the model actually improved and whether it regressed elsewhere.
 
 **Question: How should a finetuned model be evaluated?**
-`05_evaluation.py` loads `lamini/lamini_docs_finetuned` with `AutoModelForCausalLM` and scores `model.generate` against the held-out answers. Compare that with the base `EleutherAI/pythia-70m` and with a prompted baseline.
+Compare generations on held-out examples with the untuned model and with a prompted or RAG baseline. Automatic scores and human review answer different questions; use both.
 
 **Question: What metrics are used?**
-`is_exact_match` is true only when `generated_answer.strip()` equals `target_answer.strip()`. The same file can run the lm-evaluation-harness ARC Easy benchmark. Human review still catches failures a string match misses.
+Exact match when the output must equal a target string, plus a task metric and human review for tone, usefulness, and safety. A general benchmark can show whether unrelated ability dropped, but the decision metric is the one tied to your task.
 
 **Question: Why is human evaluation important?**
 It catches tone, usefulness, and failure modes that automatic metrics miss. A model can score well and still be unhelpful or unsafe in practice.
@@ -190,13 +187,13 @@ GPU compute for training, storage for datasets and checkpoints, and ongoing infe
 Training data may contain sensitive information that the model can memorize or leak. Anonymize or redact data and confirm the provider's handling before uploading it.
 
 **Question: What maintenance does a finetuned model need?**
-Retraining when data, requirements, or the base model change, plus monitoring for drift and regressions. A finetuned model is a maintained artifact, not a one-off file.
+Retrain when the data, the requirements, or the base model change, and watch for drift and regressions.
 
 **Question: What ethical risks should be checked?**
 Bias inherited from training data, unsafe outputs, and overconfident wrong answers. Evaluate for fairness and safety and keep human oversight for high-stakes use.
 
 **Question: What is the most common mistake?**
-Finetuning before trying prompting or RAG, or training on too little or too noisy data. Both waste compute and produce a model that is hard to justify.
+Finetuning before prompting or RAG works, or training on too little or too noisy data.
 
 ---
 
@@ -210,13 +207,11 @@ Finetuning before trying prompting or RAG, or training on too little or too nois
 | Pretraining | Training a model from scratch on massive general data |
 | Instruction finetuning | Training on instruction → response pairs |
 | SFT | Supervised finetuning on labeled input/output examples |
-| `question` / `answer` | Fields in `lamini_docs.jsonl` |
-| Prompt template | `### Question:` and `### Answer:` (`prompt_template_q` or `prompt_template_qa`) |
-| `[INST] ... [/INST]` | Llama 2 chat wrapper used with `BasicModelRunner` |
-| `EleutherAI/pythia-70m` | Small base model the local `Trainer` fine-tunes |
-| `AutoModelForCausalLM` | Hugging Face class that loads the causal model |
-| `TrainingArguments` | Learning rate, `max_steps`, batch size, and checkpoint settings |
-| Exact match | `is_exact_match`: stripped strings must be identical |
+| Instruction example | A request paired with the desired response |
+| Chat template | The model's framing of turns, used the same way at train and inference |
+| `SFTTrainer` | TRL trainer for supervised finetuning, including LoRA |
+| `assistant_only_loss` | Compute loss on assistant turns, not on the user prompt |
+| Exact match | The output string equals the target string |
 | Full finetuning | Updating all model weights |
 | PEFT | Training only a small set of added parameters |
 | LoRA | Low-rank adapters added to frozen weights |
@@ -239,3 +234,5 @@ Finetuning before trying prompting or RAG, or training on too little or too nois
 - **LoRA update:** `W' = W + (α/r) · B · A`
 
 ---
+
+*Study aid. The course supplies the outline. Commands, APIs, and practices in this file match current official documentation.*
