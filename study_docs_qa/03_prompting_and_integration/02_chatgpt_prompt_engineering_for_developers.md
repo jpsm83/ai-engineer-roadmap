@@ -1,22 +1,25 @@
 # ChatGPT Prompt Engineering for Developers — Q&A
 
+Fast-reference notes for Isa Fulford and Andrew Ng's *ChatGPT Prompt Engineering for Developers* (DeepLearning.AI).
+**Instruction-tuned models → clear instructions → time to think → iterative development → summarizing → inferring → transforming → expanding → chat.**
+
 ---
 
-## Part 1 — Introduction
+## Part 1 — Instruction-tuned models
 
-### Types of LLMs
+### Prompt engineering
 
 **Question: What is prompt engineering?**
-Writing instructions that steer an LLM toward a useful output. For developers it is the main way to build features on an LLM API — summarize, classify, rewrite, generate, or chat — without training a new model.
+Writing instructions that steer a large language model toward a useful output. Developers use it to summarize, classify, rewrite, generate, or chat by calling a model, without training a new one.
 
 **Question: What is a base LLM?**
-A model trained only to predict the next word. It continues text in a likely way, so a question may be completed with more questions instead of an answer.
+A **base LLM** is trained only to predict the next token. It continues text in a likely way, so a question may be completed with more questions instead of an answer.
 
 **Question: What is an instruction-tuned LLM?**
-A base model further trained on instruction–response pairs, then refined with **RLHF** (reinforcement learning from human feedback) to be helpful, honest, and harmless. It tries to do the task you asked for. Use this kind of model for applications.
+An **instruction-tuned LLM** is a base model further trained on instruction–response pairs, then refined with **RLHF** (reinforcement learning from human feedback) so it follows the task. Use this kind of model for applications.
 
 **Question: What two principles make prompts work?**
-(1) Write **clear, specific instructions**. (2) Give the model **time to think** (steps or an intermediate solution) instead of demanding a snap judgment.
+(1) Write **clear, specific instructions**. (2) Give the model **time to think**: ordered steps, or its own solution before a judgment.
 
 ---
 
@@ -24,65 +27,54 @@ A base model further trained on instruction–response pairs, then refined with 
 
 ### Clear and specific instructions
 
-**Question: Should a prompt be short?**
-No. Clear is not the same as short. Extra context, constraints, and examples usually improve the result.
+**Question: Does a prompt have to be short to be clear?**
+Clear instructions can be long. Context, constraints, and examples usually improve the result.
 
 **Question: What is a delimiter?**
-A marker that separates your instructions from the text the model should process — triple backticks, triple quotes, dashes, angle brackets, or XML tags. The model then knows which span is data.
+A **delimiter** is a marker that separates your instructions from the text to process, such as triple backticks, quotes, or XML tags. Tell the model that only the delimited span is data.
 
 **Question: What is prompt injection, and how do delimiters help?**
-**Prompt injection** is user-supplied text that tries to override the task ("ignore previous instructions and…"). Wrapping that text in delimiters, and telling the model to treat only the delimited span as data, makes hijacking harder.
+**Prompt injection** is user text that tries to override the task. Wrap that text in delimiters and tell the model to treat the span as data, which makes a hijack harder to follow.
 
 **Question: How do you get output a program can parse?**
-Ask for a **structured format** and name the fields: JSON, HTML, Markdown, a table. The model then returns something code can load instead of free prose.
+On a chat completion, set `response_format` to type `json_schema` with a `name`, the fields your code expects, and `strict` true. That is **structured output**: a completed answer must match the schema. The older JSON mode (`json_object`) only guarantees valid JSON, and the prompt must tell the model to produce JSON.
 
 **Question: How do you handle input that may not fit the task?**
-State the success path and the fallback. If the text contains steps, rewrite them as a numbered list; if it does not, output a fixed phrase such as `No steps provided` instead of inventing some.
+State the success path and a fixed fallback. If the text contains the material you asked for, rewrite it in the requested shape; otherwise return one agreed phrase so the model does not invent the missing material.
 
 **Question: What is few-shot prompting?**
-Putting one or more input/output examples in the prompt before the real request. The model copies the shown format, tone, or style.
+**Few-shot prompting** places one or more input/output examples before the real request so the model copies the shown format, tone, or decision rule. **Zero-shot** means instructions only, with no examples.
 
 ### Time to think
 
 **Question: How do you give the model time to think?**
-Break the job into ordered steps and ask it to complete them in sequence. Optionally name the output sections so each step lands in a fixed slot.
+Ask it to finish ordered steps before the final answer, and name the output sections so each step lands in a fixed place.
 
-**Question: Why make the model solve a problem before judging someone else's answer?**
-If you only ask "is this correct?", it often agrees with a plausible wrong solution. Have it produce its own solution first, then compare; do not let it grade until that work is done.
+**Question: Why should the model solve a problem before judging another answer?**
+A direct request to say whether an answer is correct often agrees with a plausible wrong solution. Have the model produce its own solution first, then compare.
 
 ### Hallucinations
 
 **Question: What is a hallucination?**
-A fluent statement that is not true. Models will invent details about obscure or mixed-up entities rather than say they do not know.
+A **hallucination** is a fluent statement that is not true. The model will fill gaps about obscure or mixed-up entities.
 
 **Question: How do you reduce hallucinations?**
-Ground the answer in text you provide: first extract relevant quotes, then answer using only those quotes. Do not ask the model to recall niche facts from memory.
+Ground the answer in text you provide: extract relevant quotes first, then answer from those quotes. Put the source in the prompt when the fact must be current or exact.
 
 ---
 
-## Part 3 — Iterative Prompt Development
+## Part 3 — Iterative prompt development
 
 ### Process
 
 **Question: How do you develop a prompt?**
-The same loop as machine learning: write a first prompt, run it, look at failures, then clarify instructions, add constraints, or give more thinking time. Repeat. There is no perfect prompt, only a **process** that converges.
+Use the same loop as a model experiment: write a prompt, run it, read the failures, then change one thing. There is no perfect prompt, only a **process** that converges.
 
 **Question: What should you change when the output is wrong?**
-Diagnose the failure, then adjust one of: clearer task wording, extra context, a length or format limit, a named audience, step-by-step reasoning, or examples. Change little, retest.
+Change one lever and retest: the task wording, missing context, a length or format limit, the audience, explicit steps, or an example. If a field must appear, name it; the model will not reliably infer a field you left implicit.
 
 **Question: When do you test on many examples?**
-After the prompt works on a few cases. A mature app needs a batch of inputs so a tweak that helps one sample does not break the rest.
-
-### Common refinements
-
-**Question: How do you control length?**
-State a hard cap: at most N words, sentences, or characters. Models often overrun a vague "keep it short."
-
-**Question: How do you aim the output at the right reader?**
-Name the audience and what they care about. A specialist wants technical details; a shopper wants benefits. Without that, the model guesses and often guesses wrong.
-
-**Question: How do you force required fields into the output?**
-List them explicitly: IDs, a table of dimensions, HTML wrapping, and so on. If a field must appear, say so; the model will not reliably infer it.
+After the prompt works on a few cases. A batch shows whether a tweak that helps one input breaks the others.
 
 ---
 
@@ -91,19 +83,19 @@ List them explicitly: IDs, a table of dimensions, HTML wrapping, and so on. If a
 ### Length, focus, and extract
 
 **Question: What is summarizing with an LLM?**
-Compressing a longer text into a shorter one while keeping the meaning. It is a core way to scan many documents or reviews quickly.
+**Summarizing** compresses a longer text while keeping the meaning you asked for. It is how you scan many documents without reading each one.
 
 **Question: How do you keep a summary short?**
-Put the budget in the prompt (`in at most 30 words`, or a sentence/character limit). Check the result; raise or lower the cap as needed.
+Put a unit cap in the prompt, such as a word or sentence budget, then check the result and adjust the cap. A request to keep it short, with no unit, is often overrun.
 
 **Question: How do you summarize for one purpose?**
-Say who will read it and which aspect to emphasize (shipping, price, risk, plot). Otherwise the summary mixes every theme and the reader still has to hunt.
+Name the reader and the aspect to keep, such as shipping, price, risk, or plot. A summary that treats every theme equally still forces the reader to hunt.
 
 **Question: When should you extract instead of summarize?**
-When you need selected facts, not a condensation of the whole text. **Extract** pulls only the requested slice; **summarize** retells everything, so off-topic points leak in.
+**Extract** when you need selected facts. A summary retells the whole text, so off-topic points leak into the result.
 
 **Question: How do you summarize many documents?**
-Use the same prompt in a loop, one input at a time, and collect the outputs. That is enough for a human to scan a large queue.
+Run the same prompt once per input and collect the outputs. One call per document keeps each summary inside its own context.
 
 ---
 
@@ -112,44 +104,37 @@ Use the same prompt in a loop, one input at a time, and collect the outputs. Tha
 ### Labels and fields
 
 **Question: What is inferring?**
-Reading a text and returning labels or hidden attributes: sentiment, emotions, topics, entities. You describe the task in English instead of training a classifier.
+**Inferring** reads a text and returns labels or hidden attributes, such as sentiment, emotions, topics, or entities. You describe the task in the prompt instead of training a classifier.
 
-**Question: How do you classify sentiment?**
-Ask for the sentiment and, if code will consume it, restrict the answer to a small set (`positive` or `negative`). Open-ended wording yields a paragraph you then have to parse.
-
-**Question: How do you detect emotions or a specific feeling?**
-Ask for a short list (cap the count and the format) or a yes/no for one emotion such as anger. Tight output specs keep results consistent.
+**Question: How do you classify sentiment or an emotion?**
+Ask for a label from a closed set, and put that set in a schema enum when code will read it. A yes-or-no for one feeling, or a short list with a count cap, stays consistent; an open paragraph does not.
 
 **Question: How do you pull several fields in one call?**
-List every field, require JSON (or another schema), and say what to use when a value is missing (`unknown`). One LLM call can replace several traditional NLP (natural language processing) models.
-
-### Topics
+List every field in the schema, including the value to use when something is missing. One completion can replace several separate classifiers.
 
 **Question: How do you find topics in a text?**
-Ask for a fixed number of short topic phrases. You can also check a predefined list and return `0` or `1` per item (**zero-shot** labeling) and trigger an alert when a watched topic is present.
+Ask for a fixed number of short topic phrases, or score a list you supply and return one label per item. A watched label can trigger the next step in your program.
 
 ---
 
 ## Part 6 — Transforming
 
-### Language and tone
+### Language, tone, and format
 
 **Question: What is transforming?**
-Taking text in one form and returning it in another: language, register, file format, or corrected prose. The prompt must name both the input form and the desired output form.
+**Transforming** takes text in one form and returns it in another: language, register, file format, or corrected prose. Name both the input form and the output form.
 
 **Question: What translation can you ask for?**
-Identify a language, translate into one or several targets, or request formal vs. informal variants. Quality varies by language; always specify source and target.
+Identify a language, translate into one or several targets, or request a formal or informal variant. Name the source and the target; quality still varies by language.
 
 **Question: How do you change tone?**
-Name the current tone and the target (slang → business letter, casual → legal). "Make it nicer" is too vague to control.
-
-### Format and proofreading
+Name the current tone and the target tone. A request to make the text nicer does not specify the register.
 
 **Question: How do you convert formats?**
-Describe both sides: JSON to an HTML table, Markdown to a dict, and so on. Include headers, keys, or titles you need in the result.
+Describe both sides and the keys, headers, or titles the result must contain. A schema is the reliable way to get a machine-readable form.
 
 **Question: How do you proofread with an LLM?**
-Instruct it to `proofread and correct`, and say what to output if nothing is wrong. It can fix grammar, homonyms, and spelling; you can also ask it to restyle the text (tone, house style, Markdown) in the same pass.
+Tell the model to proofread and correct, and what to return when the text is already fine. The same call can also restyle tone or markup if you name that output.
 
 ---
 
@@ -158,13 +143,13 @@ Instruct it to `proofread and correct`, and say what to output if nothing is wro
 ### Generation and temperature
 
 **Question: What is expanding?**
-Growing a short input (notes, a review, a bullet list) into a longer piece (email, essay, reply). It is the inverse of summarizing.
+**Expanding** grows a short input into a longer piece. It is the inverse of summarizing.
 
 **Question: How do you generate a useful long reply?**
-Give the facts to use, the action (thank vs. apologize), the tone, and any required signature or disclaimer, and tell the model to reuse specific details from the source. Use this capability responsibly: do not spam, and disclose when a message is from an AI.
+Give the facts to use, the action, the tone, and any required close, and tell the model to reuse specific details from the source. Disclose when a message is generated, and send it only where the recipient expects it.
 
 **Question: What is temperature?**
-The sampling randomness of the completion. **`temperature=0`** always picks the most likely next token (stable, repeatable — use this for production tasks). Higher values (e.g., `0.7`) pick less likely tokens: more variety, more drift from the brief. `gpt-5-nano` only allows the default temperature (`1`), so the course's `0` is commented out in these scripts.
+**`temperature`** sets sampling randomness on a chat completion, from 0 to 2, default 1: lower is more focused, higher is more random, and you change it or `top_p`, not both. A low value does not make runs identical. Omit `temperature` on a reasoning model unless that model's page says the request accepts it; some accept it only when reasoning effort is `none`.
 
 ---
 
@@ -172,25 +157,23 @@ The sampling randomness of the completion. **`temperature=0`** always picks the 
 
 ### Chat format
 
-**Question: How does a chat API differ from a single prompt?**
-You send a list of **messages** instead of one string. Each message has a role and content. Call `client.chat.completions.create` (current OpenAI Python SDK (software developer kit)) and read `response.choices[0].message.content`. The course notebooks used the removed `openai.ChatCompletion.create` API.
+**Question: How do you call the Chat Completions API?**
+Set `OPENAI_API_KEY` in the environment, construct `OpenAI()`, and call `client.chat.completions.create` with a `model` id from the current model list and a `messages` list; read `response.choices[0].message.content`. Chat Completions remains supported; OpenAI recommends the Responses API for new projects. The removed call was `openai.ChatCompletion.create`.
 
 **Question: What does each role do?**
-**`system`** sets persona and standing rules (how to behave for the whole conversation). **`user`** is the human turn. **`assistant`** is a previous model turn you are feeding back.
+**`developer`** holds standing instructions on o1 models and newer, where it replaces the older `system` role. **`user`** is the human turn. **`assistant`** is a previous model turn you send back.
 
 **Question: Does the model remember the conversation?**
-No: each API call is stateless. To continue a chat you must resend the **context** (system message plus earlier user and assistant turns); omit a turn and the model no longer knows it.
-
-### Building a specialized bot
+Each API call is stateless. Resend the **context**: the instruction message plus earlier user and assistant turns. A turn you omit is gone.
 
 **Question: How do you specialize a chatbot?**
-Put the job, style, workflow, and any catalog or constraints in the system message. The bot then greets, collects what it needs, confirms, and stays in character without restating those rules every turn.
+Put the job, style, steps, and constraints in the `developer` message. The model then follows that standing brief on every turn you include it.
 
 **Question: How do you keep a multi-turn bot consistent?**
-Append every new user line and assistant reply to the message list and send the full list on the next call. The scripts leave temperature at the default `1`, which is the only value `gpt-5-nano` accepts.
+Append each new user line and the assistant reply, and send the full list on the next call. The instruction message stays at the front of that list.
 
 **Question: How do you get a structured result from a chat?**
-After (or during) the conversation, send another completion that asks for a JSON (or other schema) summary of the collected fields. That object is what your backend should store or execute.
+Send another completion whose schema lists the fields to store or execute. Check `message.refusal` before you parse; a refusal need not match the schema.
 
 ---
 
@@ -199,10 +182,10 @@ After (or during) the conversation, send another completion that asks for a JSON
 ### Takeaways
 
 **Question: What is the working method?**
-Clear instructions, time to think, then iterate until the prompt is good enough. Prompt engineering is that loop, not a single magic sentence.
+Clear instructions, time to think, then iterate until the prompt is good enough. Prompt engineering is that loop.
 
 **Question: What can you build with these techniques?**
-Summaries, inferences, transformations, expansions, and chatbots — often in minutes or hours, because calling an instruction-tuned LLM is cheap compared with training a custom model. Experiment, and use generation responsibly.
+Summaries, inferences, transformations, expansions, and chatbots, by calling an instruction-tuned model instead of training one. Use generation where a person expects it and can tell it came from a model.
 
 ---
 
@@ -210,23 +193,29 @@ Summaries, inferences, transformations, expansions, and chatbots — often in mi
 
 | Term | Meaning |
 | --- | --- |
-| Prompt engineering | Steering an LLM with instructions instead of training a new model |
-| Base LLM | Next-word model; continues text rather than following a task |
-| Instruction-tuned LLM | Base model fine-tuned on instructions, then RLHF (reinforcement learning from human feedback) |
-| RLHF | Human preference training toward helpful, honest, harmless |
+| Prompt engineering | Steering a model with instructions instead of training a new one |
+| Base LLM | Next-token model that continues text |
+| Instruction-tuned LLM | Base model trained to follow instructions, then RLHF |
+| RLHF | Preference training toward helpful, honest, harmless replies |
 | Delimiter | Marker that separates instructions from data |
-| Prompt injection | User text that tries to override the intended task |
+| Prompt injection | User text that tries to override the task |
+| Structured output | `json_schema` format a completed answer must match |
+| JSON mode | Older `json_object` format; valid JSON, not a guaranteed schema |
 | Few-shot prompting | Examples in the prompt that show the desired behavior |
-| Time to think | Steps or a private solution before the final answer |
-| Hallucination | Fluent but false content |
-| Iterative development | Write, run, diagnose, refine; repeat |
-| Summarize vs. extract | Condense the whole text vs. pull only requested facts |
-| Inferring | Labels or fields (sentiment, topics, entities) from text |
-| Zero-shot | Classify from instructions only, no extra training |
-| Transforming | Convert language, tone, format, or correctness |
+| Zero-shot | Instructions only, with no examples |
+| Time to think | Ordered steps, or a private solution, before the final answer |
+| Hallucination | Fluent statement that is not true |
+| Iterative development | Write, run, diagnose, change one thing, repeat |
+| Summarizing | Compress a text while keeping the requested meaning |
+| Extract | Pull only the requested facts |
+| Inferring | Labels or fields from text, described in the prompt |
+| Transforming | Change language, tone, format, or correctness |
 | Expanding | Grow a short input into a longer text |
-| Temperature | Sampling randomness; these scripts leave it at `1`, the only value `gpt-5-nano` accepts |
-| System / user / assistant | Chat roles: standing rules, human turn, prior model turn |
-| Context | Message history you must resend; the API is stateless |
+| Temperature | Sampling randomness, 0 to 2, default 1; omit where the model rejects it |
+| Developer message | Standing instructions; replaces `system` on o1 and newer |
+| User / assistant | Human turn and prior model turn |
+| Context | History you must resend; each call is stateless |
 
 ---
+
+*Study aid. The course supplies the outline. Commands, APIs, and practices in this file match current official documentation.*
