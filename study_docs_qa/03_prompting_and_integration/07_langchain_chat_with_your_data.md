@@ -1,22 +1,23 @@
 # LangChain: Chat with Your Data — Q&A
 
+Fast-reference notes for Harrison Chase's *LangChain: Chat with Your Data* (DeepLearning.AI).
+**Document loading → splitting → embeddings and vector stores → retrieval → question answering → chat.**
+
 ---
 
-## Part 1 — Introduction
+## Part 1 — Retrieval augmented generation
 
-### Retrieval augmented generation
+**Question: Why can't a trained model answer from your files?**
+It answers from its training data. Private documents, and anything it never saw, stay unknown until that text is placed in the prompt.
 
-**Question: Why can't a trained LLM answer from your own files?**
-It answers from its training data. Private documents, and anything published after the cutoff, stay unknown until that text is placed in the prompt.
-
-**Question: What is retrieval augmented generation (RAG)?**
-An application that **retrieves** passages from an external dataset and sends them to the LLM with the question, so the reply is grounded in those passages. The pipeline is (1) **load** sources into documents, (2) **split** them into chunks, (3) **embed** and store the vectors, (4) **retrieve** the chunks closest to the question, (5) **generate** an answer. A chatbot adds memory and rewrites follow-ups before step 4.
+**Question: What is retrieval augmented generation?**
+**Retrieval augmented generation (RAG)** retrieves passages from an external collection and sends them with the question, so the reply is grounded in those passages. The pipeline is (1) load sources into documents, (2) split them into chunks, (3) embed and store the vectors, (4) retrieve the chunks closest to the question, (5) generate an answer. A chatbot also keeps the conversation and rewrites a follow-up before step 4.
 
 **Question: What does LangChain add beyond one model call?**
-One interface each for documents, splitters, embeddings, vector stores, retrievers, and chains, so changing the source or the store leaves the rest of the pipeline in place. These scripts split that interface across `langchain_core` (`Document`, `PromptTemplate`, `BaseRetriever`, `InMemoryVectorStore`), `langchain_text_splitters`, `langchain_openai` (`ChatOpenAI`, `OpenAIEmbeddings`), `langchain_chroma` (`Chroma`), `langchain_classic` (the QA and chat chains, self-query, compression, `BaseMemory`), and `langchain_pymupdf4llm` (`PyMuPDF4LLMLoader`). Every chain and retriever is called with `invoke`.
+One interface each for documents, splitters, embeddings, vector stores, and retrievers, so changing the source or the store leaves the rest of the pipeline in place. Call the retriever and the model with `invoke`.
 
-**Question: Where do the scripts read the API key?**
-`load_dotenv(find_dotenv())` walks up to the repository-root `.env` and loads `OPENAI_API_KEY`. `01` and `02` construct `OpenAI()`, which reads that key. `03` through `06` also set `openai.api_key` from the environment. Chat and embedding calls go through `ChatOpenAI` and `OpenAIEmbeddings`.
+**Question: Where does the API key come from?**
+`load_dotenv()` reads a `.env` file, and `init_chat_model` uses the provider variable, such as `OPENAI_API_KEY`. Do not hard-code the key.
 
 ---
 
@@ -24,141 +25,113 @@ One interface each for documents, splitters, embeddings, vector stores, retrieve
 
 ### The Document
 
-**Question: What does a document loader return?**
-A list of **Document** objects from `langchain_core.documents`. Each has `page_content` (the text) and `metadata` (a dict, usually `source` and, for a PDF, the page). Later lessons split and retrieve that same object. You can also build one by hand: `Document(page_content=text, metadata={"source": path})`.
+**Question: What does a loader return?**
+A list of **Document** objects. Each has `page_content` (the text) and `metadata` (a dict, usually the source and, for a PDF, the page). You can also build one yourself: `Document(page_content=text, metadata={"source": path})`.
 
-### Loaders
+### Sources
 
 **Question: How do you load a PDF?**
-`PyMuPDF4LLMLoader(path).load()` from `langchain_pymupdf4llm` returns one Markdown Document per page. `page_content` is that page's text. `metadata` holds the file path and the page number.
+The loader index says community PDF loaders should no longer be used. A partner loader such as `DoclingLoader(file_path=path)` from `langchain_docling.loader` parses the file. The semantic-search guide also reads each page with `pypdf.PdfReader` and builds a `Document` whose metadata holds the path and the page number.
 
-**Question: How do you load a web page or a Notion Markdown export?**
-A page is fetched with `requests.get(url)`. `BeautifulSoup(response.text, "html.parser").get_text()` drops the tags, and that string becomes `page_content` with `metadata={"source": url}`. A Notion export is every `*.md` under the folder: `Path(directory).glob("**/*.md")`, then one Document per file whose `page_content` is `path.read_text(encoding="utf-8")` and whose `source` is `str(path)`.
+**Question: How do you load a web page or a folder of Markdown?**
+`DoclingLoader` also parses HTML. For text you already have, including one Markdown file per path, build a `Document` per file and set `metadata["source"]` to that path.
 
-**Question: How do you turn a YouTube video into documents?**
-`yt_dlp.YoutubeDL` downloads the audio as `.m4a` (`format` `"bestaudio[ext=m4a]/bestaudio"`, `outtmpl` under a save directory). Each file is sent to `client.audio.transcriptions.create(model="whisper-1", file=audio_file)`, and `transcript.text` becomes a Document whose `metadata["source"]` is the audio path.
+**Question: How do you turn speech or video into documents?**
+Transcribe the audio first. The transcript is the `page_content`, and the metadata names the source file. Splitting and retrieval then treat it like any other document.
 
 ---
 
 ## Part 3 — Document splitting
 
-### Chunk size and overlap
+### Size and overlap
 
 **Question: Why does the way you split change the answer?**
-Retrieval returns a chunk, so a fact cut in half is whole in neither chunk. Split after loading and before the vector store, on boundaries that keep one idea together. `chunk_size` is the target length and `chunk_overlap` repeats that many characters at the start of the next chunk, so a fact on the cut survives. The lecture index uses `1500` / `150`. The page demo and the chatbot use `1000` / `150`.
+Retrieval returns a chunk, so a fact cut in half is whole in neither chunk. `chunk_size` is the target length, and `chunk_overlap` repeats the previous tail so a boundary fact still appears in one piece. The chunking guide's character example uses `1000` and `200` (about 10% to 20% overlap): raise the size when chunks lack context, and lower it when one chunk mixes topics.
 
 **Question: How do `split_text` and `split_documents` differ?**
-On the character, recursive, and token splitters, `split_text` splits one string and returns a list of strings. `split_documents` splits Documents, returns Documents, and copies each parent's metadata onto its chunks. `length_function=len` is the character count those splitters measure against.
+`split_documents` splits `Document`s, returns `Document`s, and copies each parent's metadata onto its chunks. `split_text` splits one string. `MarkdownHeaderTextSplitter.split_text` is the exception that returns section documents.
 
 ### Splitter types
 
-**Question: How does `CharacterTextSplitter` decide where to cut?**
-It splits on one `separator`, imported with the other splitters from `langchain_text_splitters`. With none passed, that separator is a blank line (`"\n\n"`). Pieces stay near `chunk_size` when that separator occurs often enough. If it never occurs, the string stays one chunk even past `chunk_size`. `separator=" "` cuts on spaces, and the lecture-page splitter uses `separator="\n"`.
-
-**Question: How does `RecursiveCharacterTextSplitter` split?**
-It tries separators in order and uses the next only while a piece is still too long. With no `separators` argument the order is `["\n\n", "\n", " ", ""]`. `""` splits character by character last, so a paragraph break wins over a mid-sentence cut. A regex separator needs `is_separator_regex=True`: `r"\. "` keeps the period on the next chunk, and the lookbehind `r"(?<=\. )"` leaves the period on the sentence it ended. This is the splitter that builds the lecture index.
+**Question: When do you use one separator, and when the recursive splitter?**
+A character splitter cuts on the single separator you pass. `RecursiveCharacterTextSplitter` is the start for ordinary prose: it tries paragraph breaks, then newlines, then spaces, and only then splits by character, from `langchain_text_splitters`. Set `add_start_index=True` when you need the chunk's character offset in metadata.
 
 **Question: When should you split by tokens, or by Markdown headings?**
-`TokenTextSplitter(chunk_size, chunk_overlap)` counts **tokens** (via `tiktoken`), which is how a context window is measured. `chunk_size=1` is one token per piece. `MarkdownHeaderTextSplitter(headers_to_split_on=[("#", "Header 1"), ("##", "Header 2"), ("###", "Header 3")])` cuts on those headings. Its `split_text` returns Documents, one per section, with the heading path in metadata under those keys. Omit a level (only H1 and H2) and a `###` heading stays inside its parent section.
+`RecursiveCharacterTextSplitter.from_tiktoken_encoder` measures `chunk_size` in tokens, which is what an embedding model limits and bills. `encoding_name="cl100k_base"` matches several OpenAI models, and other providers tokenize differently, so that count is approximate. `MarkdownHeaderTextSplitter(headers_to_split_on=[("#", "Header 1"), ("##", "Header 2"), ("###", "Header 3")])` stores the heading path in metadata; follow it with a size splitter when a section exceeds the target.
 
 ---
 
 ## Part 4 — Vector stores and embeddings
 
-### Embeddings and Chroma
+### Embeddings
 
 **Question: What is an embedding?**
-A numeric vector for a piece of text, so similar meanings sit near each other. `OpenAIEmbeddings()` from `langchain_openai` embeds both chunks and questions. `embed_query(text)` embeds one string. Compare two vectors with `np.dot`. A higher **dot product** means more similar. The query must use the same model as the index, or the distances are meaningless.
+A numeric vector for a piece of text, so similar meanings sit near each other. `OpenAIEmbeddings` from `langchain_openai` embeds chunks and questions with `embed_query`; take the model id from that provider's current list, and use the same model for the query as for the index. Cosine similarity is the comparison the semantic-search guide names, and a store's score can be a distance, so a higher number is not always a closer match.
 
-**Question: What is a vector store, and why does this folder use Chroma?**
-A database of those vectors plus the chunks and metadata. Embed the question and take the nearest chunks. **Chroma** (`langchain_chroma`) is the local store on disk. `shutil.rmtree` deletes `docs/chroma` before a rebuild so the new index does not mix with an old one. Later lessons open that folder and skip embedding the lectures again.
+### The store
 
-**Question: How do you build, reload, and search a Chroma index?**
-`Chroma.from_documents(documents=splits, embedding=embedding, persist_directory=directory)` embeds the chunks and writes the index. Passing `persist_directory` is the write. Reload with `Chroma(persist_directory=directory, embedding_function=embedding)`. `similarity_search(question, k=n)` returns the `k` nearest Documents. The index splitter is `RecursiveCharacterTextSplitter(chunk_size=1500, chunk_overlap=150)`.
+**Question: What is a vector store?**
+A collection of those vectors plus the chunks and metadata. `InMemoryVectorStore(embeddings)` from `langchain_core.vectorstores` keeps them in the process. `Chroma` from `langchain_chroma` persists them when you pass `collection_name`, `embedding_function`, and `persist_directory`, then call `add_documents` and open that directory again instead of re-embedding.
 
-### Failure modes
+**Question: How do you search the index?**
+`similarity_search(question, k=n)` returns the `k` nearest documents. `similarity_search_with_score` also returns each score. `as_retriever(search_kwargs={"k": n})` wraps the same search as a runnable.
 
 **Question: Where does plain similarity search fall short?**
-It has no **diversity** term, so duplicate chunks — the same file indexed twice — come back side by side and crowd out a second passage. It has no **metadata** term. Naming one file in the question still returns other files, because one embedding of the whole question tracks the topic and never applies the `source` or `page` the loader stored.
+It can return near-duplicate chunks and crowd out a second passage. It also does not apply metadata by itself: naming a file in the question still searches the whole index unless you pass a filter that store supports.
 
 ---
 
 ## Part 5 — Retrieval
 
-### Maximum marginal relevance
+### Retrievers
 
 **Question: What is a retriever?**
-The object that, at query time, returns the splits to pass onward. `vectordb.as_retriever()` wraps the store, and `invoke(question)` runs it. `search_type` is `"similarity"` or `"mmr"`. `search_kwargs` such as `{"k": 4}` sets how many chunks return.
+The object that, at query time, returns the documents to pass onward. A vector store is not itself a runnable. `as_retriever()` is, and `invoke(question)` runs it. `search_type` is `"similarity"` (the default), `"mmr"`, or `"similarity_score_threshold"`.
 
-**Question: What is maximum marginal relevance (MMR)?**
-A search that keeps hits relevant and different from each other. `max_marginal_relevance_search(question, k, fetch_k)` (1) queries the store, (2) takes the `fetch_k` nearest chunks by similarity, (3) returns `k` of them that add new information. The retriever form is `as_retriever(search_type="mmr")`.
+**Question: What is maximum marginal relevance?**
+A search that keeps hits relevant and different from each other. `max_marginal_relevance_search` takes a larger `fetch_k` candidate set, then returns `k` chunks that add new information. `lambda_mult` closer to `1` favors relevance, and closer to `0` favors diversity. The retriever form is `as_retriever(search_type="mmr")`.
 
-### Metadata, self-query, and compression
-
-**Question: How do you limit retrieval to one source by hand?**
-Pass a metadata `filter`, for example `similarity_search(question, k=3, filter={"source": path})`. Only matching chunks are eligible. `source` and `page` are the fields the PDF loader wrote.
+**Question: How do you limit retrieval to one source?**
+Pass the metadata filter that store's search accepts, on fields the loader wrote, such as source or page. Only matching chunks are eligible.
 
 **Question: What is a self-query retriever?**
-An LLM splits the question into a **query string** (what gets embedded) and a **metadata filter** (a constraint such as which file). `SelfQueryRetriever.from_llm(llm, store, document_content_description, metadata_field_info, structured_query_translator=ChromaTranslator(), verbose=True)` from `langchain_classic` then runs with `invoke(question)`. Each field is an `AttributeInfo(name, description, type)`. The model reads those strings, so the description should list the allowed values, and `verbose=True` prints the inferred query and filter. `lark` parses that filter. This lesson uses `ChatOpenAI(model="gpt-5-nano")`.
-
-**Question: What does `ChromaTranslator` do?**
-It is a local `Visitor` the retriever calls after the model answers. The model never sees it. `AND` / `OR` become `{"$and": [...]}` / `{"$or": [...]}`, and a comparison becomes `{field: {"$eq": value}}` (same shape for `ne`, `gt`, `gte`, `lt`, `lte`). `visit_structured_query` returns the text to embed plus `{"filter": ...}`, or an empty dict when there is no filter, so the search is similarity only.
+A retriever that asks the model to split the question into a search string and a metadata filter, then runs that search. `SelfQueryRetriever.from_llm` in `langchain_classic.retrievers.self_query.base` takes the model, the store, a content description, and one `AttributeInfo` (`name`, `description`, `type`) from `langchain_classic.chains.query_constructor.schema` per metadata field. When you already know the constraint, pass that store's metadata filter on the search yourself.
 
 **Question: What is contextual compression, and what does it cost?**
-After retrieval, an LLM keeps only the sentences that bear on the question. `LLMChainExtractor.from_llm(llm)` extracts. `ContextualCompressionRetriever(base_compressor=compressor, base_retriever=retriever)` retrieves, then extracts, and you run it with `invoke(question)`. Extra model calls are the cost. Pair it with MMR (`as_retriever(search_type="mmr")`), or the short hits can still be near-duplicates.
+After a broad retrieval, a reranker keeps the passages that bear on the question, which costs an extra scoring pass. `ContextualCompressionRetriever` in `langchain-classic` takes a `base_retriever` and a `base_compressor` such as a cross-encoder reranker; pair it with MMR when the short hits are still near-duplicates. The older compressor was an LLM extractor.
 
-**Question: Which retrievers skip the vector store?**
-Both are local `BaseRetriever` subclasses called with `invoke`. `SVMRetriever.from_texts(texts, embeddings)` embeds the corpus once, fits a linear SVM that treats the query as class `1` and every chunk as class `0`, and returns the `k` rows (default `4`) that `decision_function` ranks highest. `TFIDFRetriever.from_texts(texts)` fits a `TfidfVectorizer` on the chunks and ranks the query by cosine similarity, with no embedding model.
+**Question: Does every retriever have to be a vector store?**
+A retriever only has to accept a query and return documents. Keyword search and other external sources fit the same `invoke` shape.
 
 ---
 
 ## Part 6 — Question answering
 
-### RetrievalQA
-
-**Question: Which chat model do the QA and chat scripts use?**
-Before 2028-01-01, `llm_model` is `gpt-5-nano`. On or after that date it is `gpt-6-luna`. `ChatOpenAI(model_name=llm_model)` from `langchain_openai` is the model `RetrievalQA` calls. The retrieval lesson hardcodes `ChatOpenAI(model="gpt-5-nano")`. `gpt-5-nano` accepts only the default temperature, `1`.
+### One pass
 
 **Question: How do you answer from the retrieved chunks?**
-`RetrievalQA.from_chain_type(llm, retriever=vectordb.as_retriever())` from `langchain_classic.chains` retrieves, then sends the chunks and the question to the model in one shot. `chain_type` is omitted, so this is the default `"stuff"` chain. Invoke with `{"query": question}` and read `result["result"]`. With no stored history, a follow-up that says "those prerequisites" and never restates the topic is searched as written and answers a different topic.
+Build a `ChatPromptTemplate` with `{context}` and `{question}`, tell the model to answer from the context and to say when it is silent, and run `prompt | model | StrOutputParser()` with `init_chat_model(..., temperature=0)`. Join the retrieved `page_content` into `context`, and keep each document's `metadata` when you need the source. The older helper was `RetrievalQA`, which read `query` and returned `result`.
 
-**Question: How do you fix the answer format and keep the evidence?**
-Pass a `PromptTemplate` whose slots are `{context}` and `{question}`. Build it with `PromptTemplate.from_template(template)`, or with `PromptTemplate(input_variables=["context", "question"], template=template)`, and pass it as `chain_type_kwargs={"prompt": prompt}`. Tell the model to use the context, to say it does not know when the context is silent, to stay within three sentences, and to end with a phrase you specify (`"thanks for asking!"`). `return_source_documents=True` puts the chunks at `result["source_documents"]`.
-
-### Chain types
-
-**Question: What do `stuff`, `map_reduce`, and `refine` change?**
-`stuff` (the default) puts every chunk in one prompt: one call, and it fails past the context window. `map_reduce` answers per chunk, then merges, so a long retrieval can still run. It is slower and misses a fact that exists only across two chunks. `refine` answers from the first chunk, then updates that answer with each next chunk, carrying information across chunks in sequential calls. Set `chain_type` to `"map_reduce"` or `"refine"` on `from_chain_type`.
+**Question: What do stuff, map-reduce, and refine change?**
+**Stuff** puts every chunk in one prompt: one call, and it fails past the context window. **Map-reduce** answers per chunk with `batch`, then merges, so a long retrieval can still run; a fact that exists only across two chunks can be missed. **Refine** answers from the first chunk, then updates that answer with each next chunk. Those were `chain_type` values on the older QA chain.
 
 ---
 
 ## Part 7 — Chat
 
-### Memory and conversational retrieval
+### Follow-up questions
 
-**Question: What does `ConversationalRetrievalChain` add for follow-up questions?**
-It condenses chat history plus the new question into a **standalone question**, searches that question, and asks it in the answer prompt. The vector store has no memory, so a bare follow-up matches the wrong chunks. A local `ConversationBufferMemory(BaseMemory)` with `memory_key="chat_history"` and `return_messages=True` stores turns as `HumanMessage` and `AIMessage` under `chat_history`. Build with `ConversationalRetrievalChain.from_llm(llm, retriever=retriever, memory=memory)`, call `invoke({"question": question})`, and read `result["answer"]`.
+**Question: Why does a follow-up search the wrong chunks?**
+The vector store has no memory. A follow-up that says "those" and never restates the topic is embedded as written.
 
-**Question: How does that memory class save and load a turn?**
-`load_memory_variables` returns `{memory_key: buffer}` before the prompt is built. With `return_messages=True`, `buffer` is the message list. Otherwise `get_buffer_string` flattens it with the human and AI prefixes. `save_context` takes the new question (the input that is not a memory variable) and the single output, and appends one `HumanMessage` and one `AIMessage`. `clear` drops the list.
+**Question: How do you make a follow-up stand alone?**
+Rewrite the prior turns plus the new question into one standalone question with a prompt and `init_chat_model`, retrieve with that question, then answer. `create_agent` with `checkpointer=InMemorySaver()` and a stable `thread_id` stores the turns. The older chain was `ConversationalRetrievalChain`.
 
-**Question: How do you keep memory outside the chain, and what else can you swap?**
-Leave `memory` off the chain and pass `chat_history` as a list of `(question, answer)` pairs on each `invoke`, then append the new pair after the reply. `return_source_documents=True` adds the chunks. `return_generated_question=True` exposes the standalone question at `result["generated_question"]`. You can replace the condense prompt, and pass an MMR, self-query, or compression retriever. The pieces stay independent.
-
-**Question: How is the end-to-end chatbot assembled?**
-`load_db(file, chain_type, k)` loads the PDF with `PyMuPDF4LLMLoader`, splits with `RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)`, embeds into `InMemoryVectorStore.from_documents`, and retrieves with `as_retriever(search_type="similarity", search_kwargs={"k": k})`. It returns a `ConversationalRetrievalChain` for that `chain_type` (`"stuff"`, `"map_reduce"`, or `"refine"`). The caller passes `chat_history` on each `invoke`. `InMemoryVectorStore` holds this file's vectors in the process. The lecture Chroma index stays a separate store.
-
-**Question: What does the chat UI keep outside the chain?**
-The Panel app `ChatWithYourData_Bot` holds `chat_history` as `(question, answer)` pairs and sends that list on every `invoke`. It shows `generated_question` and `source_documents` on their own panes, and loading another PDF rebuilds the in-memory store and clears that history. `dashboard.show()` starts the local server. `load_db` builds its model with `temperature=0`, and `gpt-5-nano` accepts only `1`, so a question in that UI fails until the argument is `1` or omitted.
-
----
-
-## Part 8 — Conclusion
-
-### Choosing the chain
+**Question: How do you keep history outside the agent?**
+Pass the prior messages in yourself and append the new user message and the answer after the reply. Keep the retrieved documents when you want to show sources, and keep the rewritten question when you want to show what was searched. You can swap in an MMR, filtered, or compression retriever without changing the answer prompt.
 
 **Question: When should you use a one-pass chain, and when a conversational one?**
-Use `RetrievalQA` for a single question: retrieve, then generate. The input key is `query` and the answer is `result`. Use `ConversationalRetrievalChain` when the next question depends on earlier turns: condense, retrieve, then generate. The input key is `question` and the answer is `answer`. Add MMR, a metadata filter, self-query, or compression when similarity search returns duplicates or the wrong source.
+Use one retrieve-then-answer call when the question stands alone. Rewrite, then retrieve, then answer when the next question depends on earlier turns. Add MMR, a metadata filter, or a reranker when similarity search returns duplicates or the wrong source.
 
 ---
 
@@ -166,41 +139,31 @@ Use `RetrievalQA` for a single question: retrieve, then generate. The input key 
 
 | Term | Meaning |
 | --- | --- |
-| RAG | Retrieve external passages and generate an answer from them |
-| Document | `page_content` plus `metadata`; the unit every loader returns |
-| `PyMuPDF4LLMLoader` | One Markdown Document per PDF page; metadata is the path and page |
-| `requests` + BeautifulSoup | Fetch a URL and take `get_text()` as `page_content` |
-| `Path.glob` | One Document per Markdown file; `source` is the file path |
-| `yt_dlp` + `whisper-1` | Download audio, transcribe it, one Document per file |
-| `chunk_size` | Target length, via `length_function` (default `len`) |
-| `chunk_overlap` | Characters repeated at the start of the next chunk |
-| `split_text` | Character, recursive, and token splitters return a list of strings |
-| `split_documents` | Splits Documents and copies parent metadata onto each chunk |
-| `CharacterTextSplitter` | One separator, default `"\n\n"`; no match leaves one chunk |
-| `RecursiveCharacterTextSplitter` | Tries `["\n\n", "\n", " ", ""]` in order; used for the lecture index |
-| `TokenTextSplitter` | Splits on token count (`tiktoken`) to fit a context window |
-| `MarkdownHeaderTextSplitter` | Splits on headings; `split_text` returns section Documents |
-| Embedding | Vector of meaning; a higher dot product means closer text |
-| `OpenAIEmbeddings` | `embed_query` for one string; same model for chunks and queries |
-| Vector store | Vectors plus chunks and metadata, searched by nearest neighbor |
-| Chroma | Local store; `from_documents` writes `persist_directory` |
-| `similarity_search` | Returns the `k` nearest Documents |
-| Retriever | Query in, documents out; `as_retriever()` then `invoke` |
-| MMR | From the `fetch_k` nearest chunks, return `k` that add new information |
-| Metadata filter | `similarity_search(..., filter={"source": path})` |
-| `SelfQueryRetriever` | LLM writes the vector query and the metadata filter |
-| `AttributeInfo` | Name, description, and type of one metadata field; the LLM reads it |
-| `ChromaTranslator` | Local visitor; turns the self-query filter into a Chroma `where` dict |
-| Contextual compression | Keeps query-relevant sentences; costs extra model calls |
-| `LLMChainExtractor` | Compressor inside `ContextualCompressionRetriever` |
-| `SVMRetriever` | Local retriever; linear SVM of the query against chunk embeddings |
-| `TFIDFRetriever` | Local retriever; TF-IDF cosine similarity, no embedding call |
-| `RetrievalQA` | One-pass retrieve-then-answer; input `query`, output `result` |
-| Stuff | Default `chain_type`; all chunks go into one prompt |
-| Map-reduce | Answer per chunk, then merge; misses facts split across chunks |
+| RAG | Retrieve passages and generate an answer from them |
+| Document | `page_content` plus `metadata` |
+| `DoclingLoader` | Partner loader for PDF and HTML; `file_path` is the source |
+| `chunk_size` | Target chunk length, in characters or tokens |
+| `chunk_overlap` | Repeated tail so a boundary fact stays in one chunk |
+| `split_documents` | Splits documents and copies parent metadata |
+| `RecursiveCharacterTextSplitter` | Default splitter; paragraphs, then newlines, then spaces |
+| `from_tiktoken_encoder` | Same splitter, measured in tokens |
+| `MarkdownHeaderTextSplitter` | Splits on headings and stores the heading path |
+| Embedding | Vector of meaning; the query uses the same model as the index |
+| `embed_query` | Embeds one string |
+| `InMemoryVectorStore` | In-process store |
+| Chroma | Persistent store; `embedding_function` and `persist_directory` |
+| `similarity_search` | Returns the `k` nearest documents |
+| Retriever | `as_retriever()` then `invoke` |
+| MMR | From `fetch_k` candidates, keep `k` that add new information |
+| Metadata filter | Limits search to chunks whose metadata matches |
+| Self-query | Model writes the search string and the metadata filter |
+| Contextual compression | Reranks a broad retrieval down to the relevant passages |
+| Stuff | All chunks in one prompt |
+| Map-reduce | An answer per chunk, then a merge |
 | Refine | Updates one running answer with each next chunk |
-| `ConversationBufferMemory` | Local `BaseMemory`; messages under `chat_history` |
-| `ConversationalRetrievalChain` | Condenses a follow-up, retrieves, answers; input `question` |
-| Standalone question | History plus the follow-up; stored at `generated_question` |
-| `InMemoryVectorStore` | In-process store `load_db` builds for one PDF |
-| `gpt-5-nano` | Chat model before 2028-01-01; temperature must be `1` |
+| Standalone question | History plus the follow-up, rewritten before retrieval |
+| `thread_id` | Identifies one conversation on the checkpointer |
+
+---
+
+*Study aid. The course supplies the outline. Commands, APIs, and practices in this file match current official documentation.*
