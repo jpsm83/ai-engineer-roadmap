@@ -5,7 +5,7 @@ Fast-reference notes for Matt Pocock's *AI Coding Crash Course* (AI Hero).
 
 ---
 
-## Effort and model choice
+## Part 1 — Effort and model choice
 
 **Question: Why not always use the biggest model at maximum effort?**
 Cost and latency scale with both. A one-line rename does not need maximum reasoning, and using it there wastes time without improving the result.
@@ -18,14 +18,14 @@ Switch when the task changes character: a stronger model for the plan, a lighter
 
 ---
 
-## The harness
+## Part 2 — The harness
 
 **Question: Why does the harness matter more than the model name?**
 The same model behaves differently across products because the **system prompt**, tools, permissions, and context handling differ. Most surprises blamed on the model are harness differences.
 
 ---
 
-## Secrets
+## Part 3 — Secrets
 
 **Question: What should you never share with the agent?**
 API keys, tokens, passwords, customer data, or private repository contents. Redact secrets before posting logs or screenshots.

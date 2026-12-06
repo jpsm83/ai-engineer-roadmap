@@ -1,6 +1,6 @@
 # Embeddings & Vector Databases: The Foundation of Modern AI Search
 
-Study notes. They started from [Zarnappa Earnoor's post](https://www.linkedin.com/posts/zarnappa-earnoor2_embeddings-vector-databases-the-foundation-activity-7530412506717097984-PAtP) and the handwritten notes by Rahul Yadav. Model names, the Qdrant client, and the retrieval path below match current practice. Number lists in the examples are illustrations, not real `encode()` outputs.
+Study notes on embeddings and vector databases. The store examples follow the Qdrant documentation: https://qdrant.tech/documentation/. Take embedding model ids from the provider's current list. Number lists in the examples are illustrations, not real `encode()` outputs.
 
 How do AI applications understand meaning, find relevant information, and retrieve the right context? With embeddings and vector databases.
 
@@ -47,7 +47,7 @@ Vectors are similar because the meanings are related.
 
 | Type | Description | Examples |
 | --- | --- | --- |
-| Text Embedding | Convert text into vectors. | Current: OpenAI `text-embedding-3`, BGE, E5, Jina. Classic: Word2Vec, Sentence-BERT. |
+| Text Embedding | Convert text into vectors. | Current: an id from the provider's embeddings list, or BGE, E5, Jina. Classic: Word2Vec, Sentence-BERT. |
 | Image Embedding | Convert images into vectors. | CLIP, SigLIP, DINOv2. ResNet is an older feature extractor. |
 | Audio Embedding | Convert audio into vectors. | CLAP, wav2vec 2. Whisper transcribes speech. It is not the embedding you store for search. |
 | Multimodal Embedding | Put several data types in one vector space (text + image, and so on). | CLIP, SigLIP. A generative model such as LLaVA answers in text. It does not fill that shared space. |
@@ -63,8 +63,8 @@ Embedding works by converting input data (text, image, audio, etc.) into a dense
 ### 2.2 Step by Step Process
 
 1. **Pass the text through as written.** A transformer embedding model tokenizes for you. Lowercasing or stripping punctuation usually hurts these models. Clean only real noise, such as boilerplate and broken extraction, not the words themselves.
-2. **Call a sentence-embedding model,** not a raw BERT checkpoint. BERT is an encoder. The vector you search with comes from a model trained to embed sentences: `BAAI/bge-small-en-v1.5`, `intfloat/multilingual-e5-small`, or an API such as OpenAI `text-embedding-3-small`. CLIP and SigLIP do this for images and text together.
-3. **Read the vector.** One model, one dimension, for every item in that index. Common sizes are 384, 768, 1024, 1536, and 3072. Matryoshka models (`text-embedding-3`, and current Jina models) can be shortened and still rank well. The collection dimension must match the vector you store.
+2. **Call a sentence-embedding model,** not a raw BERT checkpoint. BERT is an encoder. The vector you search with comes from a model trained to embed sentences: `BAAI/bge-small-en-v1.5`, `intfloat/multilingual-e5-small`, or an id from the provider's current embeddings list. CLIP and SigLIP do this for images and text together.
+3. **Read the vector.** One model, one dimension, for every item in that index. Common sizes are 384, 768, 1024, 1536, and 3072. Some models can be shortened and still rank well. The collection dimension must match the vector you store.
 4. **Use the vector.** Store it, compare it, or search it in a vector database. Embed documents and queries with the same model.
 
 ### 2.3 Working Diagram
@@ -113,7 +113,7 @@ Embeddings can be of different types based on the data (text, image, audio, etc.
 
 | Type | Input Data | Description | Examples |
 | --- | --- | --- | --- |
-| Text Embedding | Text (sentence, doc) | Convert text into vectors that capture its meaning. | `text-embedding-3-small` (1536), `text-embedding-3-large` (3072), BGE, E5 |
+| Text Embedding | Text (sentence, doc) | Convert text into vectors that capture its meaning. | An id from the current embeddings list, BGE, E5 |
 | Image Embedding | Image (photo, object) | Extract visual features from images. | SigLIP, CLIP, DINOv2 |
 | Audio Embedding | Audio (speech, sound) | Convert audio into meaningful vectors. | CLAP, wav2vec 2 |
 | Multimodal Embedding | Multiple (text + image, etc.) | Map different data types into one shared vector space. | CLIP, SigLIP |
@@ -121,7 +121,7 @@ Embeddings can be of different types based on the data (text, image, audio, etc.
 ### 3.3 Text Embeddings in Detail
 
 - This is the usual input for RAG and semantic search.
-- Current choices: OpenAI `text-embedding-3-small` and `text-embedding-3-large`, `BAAI/bge-m3`, `BAAI/bge-small-en-v1.5`, E5, Jina, Cohere, Voyage. `text-embedding-ada-002` still runs. It is the previous OpenAI generation.
+- Current choices: an id from the provider's embeddings list, plus open models such as `BAAI/bge-m3`, `BAAI/bge-small-en-v1.5`, E5, Jina, Cohere, and Voyage. `text-embedding-ada-002` is a previous OpenAI generation.
 - Sentence-BERT and `all-MiniLM-L6-v2` remain fine for a local demo. They are not the quality bar for a new retriever.
 - Used for: search, recommendation, clustering, and RAG.
 
@@ -168,7 +168,7 @@ flowchart TD
 
 ### 4.4 Example
 
-- Using a small local model in Python. `all-MiniLM-L6-v2` is still a valid demo: 384 dimensions, no API key. For a retriever you will keep, use `BAAI/bge-small-en-v1.5`, `BAAI/bge-m3`, or `text-embedding-3-small`, and use that same model for every document and every query.
+- Using a small local model in Python. `all-MiniLM-L6-v2` is still a valid demo: 384 dimensions, no API key. For a retriever you will keep, use `BAAI/bge-small-en-v1.5`, `BAAI/bge-m3`, or an id from the current embeddings list, and use that same model for every document and every query.
 
 ```python
 from sentence_transformers import SentenceTransformer
@@ -457,8 +457,7 @@ flowchart TD
 | Local demo, no API key | `sentence-transformers/all-MiniLM-L6-v2` | 384 |
 | Strong small English retriever | `BAAI/bge-small-en-v1.5` | 384 |
 | Multilingual, or dense plus sparse in one model | `BAAI/bge-m3` | 1024 dense, plus sparse weights |
-| Hosted, short and cheap | OpenAI `text-embedding-3-small` | 1536, can be shortened |
-| Hosted, higher quality | OpenAI `text-embedding-3-large` | 3072, can be shortened |
+| Hosted API | An id from the provider's current embeddings list | The dimension that model documents |
 | Text and images in one index | SigLIP or CLIP | Model-specific. Text and image vectors must share it. |
 
 Other current hosted families are Cohere, Voyage, and Jina. Pick one family and keep it. Mixing vectors from two models in one collection makes nearest-neighbor scores meaningless.
@@ -468,7 +467,7 @@ Other current hosted families are Cohere, Voyage, and Jina. Pick one family and 
 - Embed passages and queries with the same model, the same dimension, and the same normalization.
 - For short-query retrieval, BGE English v1.5 recommends a prefix on the query only: `Represent this sentence for searching relevant passages: `. Passages stay plain text. E5 uses `query: ` and `passage: ` for retrieval. `bge-m3` does not use a query prefix. Cohere and Voyage set an input type (`search_query` versus `search_document`, or `query` versus `document`) instead of a prefix you type. Skipping a prefix or input type the model was trained with lowers retrieval quality.
 - Check the model's maximum tokens. Text past that limit is truncated, so long documents have to be chunked first.
-- `text-embedding-ada-002` still responds. New work should call `text-embedding-3-small` or `text-embedding-3-large`.
+- Take the id from the current embeddings list. `text-embedding-ada-002` is a previous generation.
 - Judge the model on your own questions: recall at k, and whether the right chunk is in the top 5. A leaderboard score is only a starting hint.
 
 ### 10.3 Approximate nearest neighbor

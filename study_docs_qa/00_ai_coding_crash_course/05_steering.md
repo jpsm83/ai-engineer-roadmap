@@ -5,7 +5,7 @@ Fast-reference notes for Matt Pocock's *AI Coding Crash Course* (AI Hero).
 
 ---
 
-## The steering map
+## Part 1 — The steering map
 
 **Question: What is steering?**
 Shaping what the agent does, and how, without rewriting the prompt every turn. Steering includes instructions, context, tools, permissions, checks, and the files the agent can read.
@@ -30,7 +30,7 @@ They are the hard boundary. Instructions shape what the agent tries to do, `/per
 
 ---
 
-## Pointers
+## Part 2 — Pointers
 
 **Question: What is a context pointer?**
 A line that names another file and says when to read it. It costs one line in the window and pulls in the full content only when the task calls for it.
@@ -52,7 +52,7 @@ It can name a stale file. The target can drift, so keep it current, and prefer t
 
 ---
 
-## Skills
+## Part 3 — Skills
 
 **Question: What is an agent skill?**
 A folder of instructions the agent loads when the task matches. A project skill is `.claude/skills/<name>/SKILL.md`, and a personal skill is `~/.claude/skills/<name>/SKILL.md`.
@@ -95,7 +95,7 @@ A repository that holds the shared skills and the cross-repo instructions, with 
 
 ---
 
-## Navigation and pruning
+## Part 4 — Navigation and pruning
 
 **Question: What is a navigation pointer?**
 A pointer that says where something lives, such as which file owns billing and which file renders an invoice. It turns a broad search into a direct read.
@@ -132,7 +132,7 @@ Instructions accumulate again each time you correct the agent. Repeat the pass a
 
 ---
 
-## Auto memory
+## Part 5 — Auto memory
 
 **Question: What is auto memory?**
 `/memory` edits instruction files and toggles auto memory. Auto memory is on by default in a local session, and a session loads at most the first 200 lines or 25 KB of `MEMORY.md`, whichever comes first.

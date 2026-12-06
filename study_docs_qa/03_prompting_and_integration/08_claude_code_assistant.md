@@ -16,10 +16,10 @@ An **agentic coding assistant** that plans, edits, runs, and revises code in you
 Run `claude` in the project directory, including an IDE terminal. `/ide` manages IDE integrations.
 
 **Question: How do you install Claude Code?**
-Use the native installer, then run `claude --version` in a new terminal. (1) macOS, Linux, and WSL: `curl -fsSL https://claude.ai/install.sh | bash`. (2) Windows PowerShell: `irm https://claude.ai/install.ps1 | iex`. (3) Windows CMD: `curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd`. On native Windows, Git for Windows supplies the Bash tool; otherwise Claude Code uses PowerShell.
+Use the native installer for your operating system, then run `claude --version` in a new terminal. On macOS, `brew install --cask claude-code` is the Homebrew install. On native Windows, Git for Windows supplies the Bash tool; otherwise Claude Code uses PowerShell.
 
 **Question: Can you install Claude Code with npm?**
-Yes. Node.js 22 or later, then `npm install -g @anthropic-ai/claude-code@latest`, without `sudo`. The lesson notes still show Node.js 18.
+Yes, with Node.js 22 or later: `npm install -g @anthropic-ai/claude-code@latest`, without `sudo`. The older install asked for Node.js 18.
 
 **Question: How do you see what a session costs?**
 `/usage` shows session cost and plan usage. `/cost` is an alias.
@@ -157,11 +157,11 @@ A shell command Claude Code runs at a lifecycle point, such as `PreToolUse`, `Po
 
 ### Refactor, then present
 
-**Question: How do you ask Claude to refactor an analysis notebook?**
-Point at the notebook and the data with `@`. Ask Claude to keep the existing analysis and charts, and state the section order, the documentation, which logic becomes reusable functions, and that the analysis must not invent thresholds.
+**Question: How do you ask Claude to refactor a notebook?**
+Point at the notebook and its data with `@`. State which results must stay, the section order, what becomes reusable functions, and which values the analysis must not invent.
 
-**Question: How do you turn that notebook into a dashboard?**
-Use a second prompt that names the app framework, the chart library, and the layout: a global filter, summary cards, a chart grid, and the rules for units and trend colors.
+**Question: How do you turn a notebook into an application?**
+A follow-up prompt names the framework, the libraries, and the layout, including filters and the rules for how values are shown.
 
 ---
 
@@ -170,10 +170,10 @@ Use a second prompt that names the app framework, the chart library, and the lay
 ### Figma
 
 **Question: How do you connect Claude Code to Figma?**
-Figma's recommended path is the remote server: run `claude plugin install figma@claude-plugins-official`, restart, and sign in from `/plugin` on the Installed tab. If plugins are blocked, run `claude mcp add --transport http figma https://mcp.figma.com/mcp`, start a new session, and authenticate from `/mcp`. The lesson notes add a local stdio server instead.
+Figma's recommended path is the remote server: run `claude plugin install figma@claude-plugins-official`, restart, and sign in from `/plugin` on the Installed tab. If plugins are blocked, run `claude mcp add --transport http figma https://mcp.figma.com/mcp`, start a new session, and authenticate from `/mcp`.
 
 **Question: How does the desktop Figma server work?**
-It listens at `http://127.0.0.1:3845/mcp` and needs the desktop app plus a Dev or Full seat on a Professional, Education, Organization, Government, or Enterprise plan. With nothing selected, press `Shift+D`, enable the server in the right sidebar, and run `claude mcp add --transport http figma-desktop http://127.0.0.1:3845/mcp`. The lesson notes use a Preferences item and a different server name.
+It listens at `http://127.0.0.1:3845/mcp` and needs the desktop app plus a Dev or Full seat on a Professional, Education, Organization, Government, or Enterprise plan. With nothing selected, press `Shift+D`, enable the server in the right sidebar, and run `claude mcp add --transport http figma-desktop http://127.0.0.1:3845/mcp`.
 
 **Question: How do you ask Claude to implement a mockup?**
 Paste a link to the frame, and ask Claude to read it through the Figma server and build the page. Then ask it to check the running page against the frame.

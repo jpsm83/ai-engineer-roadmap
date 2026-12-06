@@ -4,9 +4,7 @@
 
 These notes follow the current LangChain Python docs: [LangChain overview](https://docs.langchain.com/oss/python/langchain/overview). LangChain v1 is built around `create_agent` and a small set of shared building blocks: chat models, messages, tools, and retrievers.
 
-Model ids in the examples are the sample ids used in those docs (`openai:gpt-6.1-sol`, `anthropic:claude-sonnet-4-6`, `google_genai:gemini-4-hydrogen`). Provider packages pass the id through to the provider, so a newer id works without a LangChain upgrade. If a call rejects the id, replace it with one from that provider's current model list and keep the `provider:model` form.
-
-Older tutorials use `LLMChain`, `RetrievalQA`, `initialize_agent`, and `ConversationBufferMemory`. Those names moved to `langchain-classic`. The last section maps each one to the current API.
+Pass a model id from that provider's current model list, in `provider:model` form. Provider packages pass the id through, so a newer id works without a LangChain upgrade. If a call rejects the id, replace it with one from that provider's current model list and keep the `provider:model` form.
 
 ## 1. What LangChain is
 
@@ -91,7 +89,7 @@ load_dotenv()
 ```python
 from langchain.chat_models import init_chat_model
 
-model = init_chat_model("openai:gpt-6.1-sol", temperature=0)
+model = init_chat_model("provider:model", temperature=0)
 print(model.invoke("Reply with one word: ready").text)
 ```
 
@@ -130,18 +128,20 @@ python-dotenv
 | 401 or invalid API key | Check the env var name and that `load_dotenv()` ran |
 | Model not found | Replace the model id with one your provider currently serves |
 | 429 rate limit | Lower concurrency, or set `max_retries` on `init_chat_model` |
-| Import from `langchain.chains` or `langchain.agents.initialize_agent` | Those APIs moved to `langchain-classic`. Use the current names in the last section |
+| Import from `langchain.chains` or `langchain.agents.initialize_agent` | Those APIs moved to `langchain-classic`. New code uses `create_agent` and `prompt \| model` |
+| `langchain_text_splitter` | Missing an `s`. The package is `langchain_text_splitters` |
+| `ChatGoogleGenerativeAI` import fails | It lives in `langchain_google_genai` |
 | venv looks installed but imports fail | Activate the same environment you installed into |
 
 ## 3. Chat models
 
-A chat model accepts a string or a list of messages and returns an `AIMessage`. Build one with `init_chat_model`. The string `provider:model` selects both the integration and the model.
+A chat model accepts a string or a list of messages and returns an `AIMessage`. Build one with `init_chat_model`. The string `provider:model` selects both the integration and the model. The older import was `from langchain.llms import OpenAI`.
 
 ```python
 from langchain.chat_models import init_chat_model
 
 model = init_chat_model(
-    "openai:gpt-6.1-sol",
+    "provider:model",
     temperature=0.7,
     max_tokens=1000,
     timeout=30,
@@ -164,7 +164,7 @@ for chunk in model.stream("Name three uses of a vector store."):
 answers = model.batch(["Define RAG.", "Define an agent."])
 ```
 
-`response.text` is the concatenated text. `response.content` is the raw payload. `response.content_blocks` is the provider-neutral view of text, tool calls, and other blocks. Use `content_blocks` when you need that structure.
+`response.text` is the concatenated text (the older keys were `response["text"]` and `response["output"]`). `response.content` is the raw payload. `response.content_blocks` is the provider-neutral view of text, tool calls, and other blocks. Use `content_blocks` when you need that structure.
 
 ### Parameters that matter
 
@@ -181,27 +181,27 @@ answers = model.batch(["Define RAG.", "Define an agent."])
 
 | Provider | Install | Model string | Class, when you need one |
 | --- | --- | --- | --- |
-| OpenAI | `langchain-openai` | `openai:gpt-6.1-sol` | `langchain_openai.ChatOpenAI` |
-| Anthropic | `langchain-anthropic` | `anthropic:claude-sonnet-4-6` | `langchain_anthropic.ChatAnthropic` |
-| Google | `langchain-google-genai` | `google_genai:gemini-4-hydrogen` | `langchain_google_genai.ChatGoogleGenerativeAI` |
+| OpenAI | `langchain-openai` | `provider:model` | `langchain_openai.ChatOpenAI` |
+| Anthropic | `langchain-anthropic` | `provider:model` | `langchain_anthropic.ChatAnthropic` |
+| Google | `langchain-google-genai` | `provider:model` | `langchain_google_genai.ChatGoogleGenerativeAI` |
 | Ollama | `langchain-ollama` | the tag you pulled, passed to `ChatOllama` | `langchain_ollama.ChatOllama` |
 | Hugging Face | `langchain-huggingface` | model id with `model_provider="huggingface"` | `ChatHuggingFace(llm=HuggingFaceEndpoint(...))` |
 
 Switching providers is a different model string, not a different application shape.
 
 ```python
-openai_model = init_chat_model("openai:gpt-6.1-sol", temperature=0.7)
-claude = init_chat_model("anthropic:claude-sonnet-4-6", temperature=0.7)
-gemini = init_chat_model("google_genai:gemini-4-hydrogen", temperature=0.7)
+openai_model = init_chat_model("provider:model", temperature=0.7)
+claude = init_chat_model("provider:model", temperature=0.7)
+gemini = init_chat_model("provider:model", temperature=0.7)
 ```
 
 ```mermaid
 %%{init: {"flowchart": {"nodeSpacing": 10, "rankSpacing": 14, "diagramPadding": 2}}}%%
 flowchart TD
     APP["Your code"] --> INIT["init_chat_model"]
-    INIT --> OAI["openai:gpt-6.1-sol"]
-    INIT --> ANT["anthropic:claude-sonnet-4-6"]
-    INIT --> GEM["google_genai:gemini-4-hydrogen"]
+    INIT --> OAI["OpenAI"]
+    INIT --> ANT["Anthropic"]
+    INIT --> GEM["Google"]
     APP --> OL["ChatOllama"]
     OAI ~~~ ANT
     ANT ~~~ GEM
@@ -214,12 +214,12 @@ flowchart TD
 
 ### A local model with Ollama
 
-Install Ollama, start it, and `ollama pull` the tag you will pass in. The chat guide's example tag is `gpt-oss:20b`.
+Install Ollama, start it, and `ollama pull` the tag you will pass in. The older import was `langchain_community.llms.Ollama`.
 
 ```python
 from langchain_ollama import ChatOllama
 
-model = ChatOllama(model="gpt-oss:20b", temperature=0)
+model = ChatOllama(model="<tag you pulled>", temperature=0)
 print(model.invoke("Explain RAG in simple words.").text)
 ```
 
@@ -230,7 +230,7 @@ print(model.invoke("Explain RAG in simple words.").text)
 ```python
 from langchain_openai import ChatOpenAI
 
-model = ChatOpenAI(model="gpt-6.1-sol", temperature=0)
+model = ChatOpenAI(model="<id from the current list>", temperature=0)
 ```
 
 ## 4. Messages and prompts
@@ -241,7 +241,7 @@ Messages are the unit of context. Each one has a role, content, and optional met
 from langchain.chat_models import init_chat_model
 from langchain.messages import AIMessage, HumanMessage, SystemMessage
 
-model = init_chat_model("openai:gpt-6.1-sol", temperature=0.7)
+model = init_chat_model("provider:model", temperature=0.7)
 response = model.invoke([
     SystemMessage("You are a helpful assistant."),
     HumanMessage("Explain embeddings in simple words."),
@@ -309,7 +309,7 @@ from langchain.chat_models import init_chat_model
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
-model = init_chat_model("openai:gpt-6.1-sol", temperature=0.7)
+model = init_chat_model("provider:model", temperature=0.7)
 prompt = ChatPromptTemplate.from_messages([
     ("human", "Explain {topic} in simple words."),
 ])
@@ -461,7 +461,7 @@ from langchain_tavily import TavilySearch
 
 search = TavilySearch(max_results=5, topic="general")
 agent = create_agent(
-    model="openai:gpt-6.1-sol",
+    model="provider:model",
     tools=[search, calculator],
     system_prompt="You are a careful assistant. Use tools for facts and arithmetic.",
 )
@@ -513,14 +513,14 @@ Middleware is the extension point for retries, summarization, human approval, an
 
 ## 8. Memory
 
-Short-term memory is the message list for one conversation. `create_agent` keeps it when you pass a checkpointer and reuse a `thread_id`.
+Short-term memory is the message list for one conversation. `create_agent` keeps it when you pass a checkpointer and reuse a `thread_id`. The older class was `ConversationBufferMemory`.
 
 ```python
 from langchain.agents import create_agent
 from langgraph.checkpoint.memory import InMemorySaver
 
 agent = create_agent(
-    model="openai:gpt-6.1-sol",
+    model="provider:model",
     tools=[],
     system_prompt="You are a helpful assistant.",
     checkpointer=InMemorySaver(),
@@ -550,19 +550,19 @@ flowchart TD
 
 ### Long conversations
 
-`SummarizationMiddleware` replaces summary memory. It compresses older messages when a token or message limit is crossed and keeps the recent ones. To drop older turns instead of summarizing them, trim the message list in `@before_model` middleware before the model call.
+`SummarizationMiddleware` replaces summary memory. The older class was `ConversationSummaryMemory`. It compresses older messages when a token or message limit is crossed and keeps the recent ones. To drop older turns instead of summarizing them, trim the message list in `@before_model` middleware before the model call.
 
 ```python
 from langchain.agents import create_agent
 from langchain.agents.middleware import SummarizationMiddleware
 
 agent = create_agent(
-    model="openai:gpt-6.1-sol",
+    model="provider:model",
     tools=[],
     checkpointer=InMemorySaver(),
     middleware=[
         SummarizationMiddleware(
-            model="openai:gpt-6.1-sol",
+            model="provider:model",
             trigger=("tokens", 4000),
             keep=("messages", 20),
         )
@@ -570,7 +570,7 @@ agent = create_agent(
 )
 ```
 
-Facts that must survive every thread, such as a user preference, belong in a store, not in one thread's messages. LangGraph's store is the long-term memory API. See [Memory](https://docs.langchain.com/oss/python/langgraph/add-memory).
+Facts that must survive every thread, such as a user preference, belong in a store, not in one thread's messages. LangGraph's store is the long-term memory API.
 
 | Need | Current API |
 | --- | --- |
@@ -656,12 +656,12 @@ flowchart TD
 
 ## 10. Embeddings and vector stores
 
-An embedding model turns text into a vector. Similar texts land near each other, which is what similarity search uses. The vector length depends on the model. The semantic-search guide constructs `OpenAIEmbeddings(model="text-embedding-3-large")`. Cosine similarity is the metric that guide names. A store's numeric score can be a distance, so a higher score is not always a closer match.
+An embedding model turns text into a vector so similar texts land near each other, and the vector length depends on the model. Take the id from the current embeddings list. A store's numeric score can be a distance, so a higher score is not always a closer match.
 
 ```python
 from langchain_openai import OpenAIEmbeddings
 
-embeddings = OpenAIEmbeddings(model="text-embedding-3-large")
+embeddings = OpenAIEmbeddings(model="<id from the current embeddings list>")
 vector = embeddings.embed_query("What is LangChain?")
 ```
 
@@ -674,7 +674,7 @@ vector = embeddings.embed_query("What is LangChain?")
 | `similarity_search_with_score` | Return documents and scores |
 | `as_retriever` | Wrap the store as a `Runnable` |
 
-`InMemoryVectorStore` needs no extra service. Use it to learn the API, then switch the class when you need persistence or scale.
+`InMemoryVectorStore` needs no extra service. Use it to learn the API, then switch the class when you need persistence or scale. The older `langchain.vectorstores` imports, including community FAISS, are not the current path.
 
 ```python
 from langchain_core.vectorstores import InMemoryVectorStore
@@ -736,7 +736,7 @@ docs = retriever.invoke("What is the leave policy?")
 
 ## 11. Retrieval-augmented generation
 
-RAG answers from your documents. The model sees the retrieved chunks in the prompt, so the answer can cite your files instead of only its training data.
+RAG answers from your documents. The model sees the retrieved chunks in the prompt, so the answer can cite your files instead of only its training data. The older one-shot helper was `RetrievalQA`.
 
 ```mermaid
 %%{init: {"flowchart": {"nodeSpacing": 10, "rankSpacing": 14, "diagramPadding": 2}}}%%
@@ -769,7 +769,7 @@ chunks = RecursiveCharacterTextSplitter(
     add_start_index=True,
 ).split_documents(docs)
 
-embeddings = OpenAIEmbeddings(model="text-embedding-3-large")
+embeddings = OpenAIEmbeddings(model="<id from the current embeddings list>")
 vector_store = Chroma(
     collection_name="company_docs",
     embedding_function=embeddings,
@@ -786,7 +786,7 @@ from langchain.chat_models import init_chat_model
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
-model = init_chat_model("openai:gpt-6.1-sol", temperature=0)
+model = init_chat_model("provider:model", temperature=0)
 prompt = ChatPromptTemplate.from_messages([
     (
         "system",
@@ -832,7 +832,7 @@ def search_company_docs(query: str) -> str:
     )
 
 agent = create_agent(
-    model="openai:gpt-6.1-sol",
+    model="provider:model",
     tools=[search_company_docs],
     system_prompt="Answer policy questions from search_company_docs. Cite the source metadata.",
 )
@@ -853,40 +853,3 @@ print(result["messages"][-1].text)
 | search_type | similarity | Try `mmr` when the top chunks repeat each other |
 
 Clean source text, stable metadata, and a check that the retrieved chunks actually contain the answer matter more than swapping vector stores.
-
-## 12. Where the old names went
-
-`pip install langchain` at v1 does not export the chain and memory classes below. Those live in `langchain-classic` if you still have to run an old tutorial. New code should use the current column.
-
-| Old tutorial | Current code |
-| --- | --- |
-| `LLMChain`, `SequentialChain`, `SimpleSequentialChain` | `prompt \| model \| StrOutputParser()`, then pass the string into the next prompt |
-| `RetrievalQA` and `qa_chain.invoke({"query": ...})` | `retriever.invoke(question)` plus a prompt, or a retriever tool on `create_agent` |
-| `initialize_agent` and `AgentType` | `create_agent` |
-| `ConversationChain` and `ConversationBufferMemory` | `create_agent(..., checkpointer=InMemorySaver())` and a `thread_id` |
-| `ConversationSummaryMemory` | `SummarizationMiddleware` |
-| `from langchain.llms import OpenAI` | `init_chat_model("openai:...")` |
-| `from langchain.chat_models import ChatOpenAI` | `init_chat_model` or `from langchain_openai import ChatOpenAI` |
-| `from langchain_community.llms import Ollama` | `from langchain_ollama import ChatOllama` |
-| `from langchain.vectorstores import FAISS` or `Chroma` | `langchain_chroma.Chroma` or `InMemoryVectorStore`. Community FAISS is unmaintained |
-| `from langchain.document_loaders import PyPDFLoader` | A partner loader such as `DoclingLoader`, or `pypdf` into `Document`. Community PDF loaders should no longer be used |
-| `from langchain.text_splitter import ...` | `from langchain_text_splitters import RecursiveCharacterTextSplitter` |
-| `DuckDuckGoSearchRun`, `SerpAPIWrapper` | `from langchain_tavily import TavilySearch`, or the provider's built-in search tool. Those community wrappers are unmaintained |
-| `response["text"]` or `response["output"]` | A parsed string, or `result["messages"][-1].text` for an agent |
-| `LANGCHAIN_TRACING_V2` | `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` |
-
-Two imports that look almost right and fail:
-
-- `langchain_text_splitter` is missing an `s`. The package is `langchain_text_splitters`.
-- `ChatGoogleGenerativeAI` lives in `langchain_google_genai`. The constructor name is the same as the import.
-
-Official pages to keep open while you build:
-
-- [Install](https://docs.langchain.com/oss/python/langchain/install)
-- [Models](https://docs.langchain.com/oss/python/langchain/models)
-- [Messages](https://docs.langchain.com/oss/python/langchain/messages)
-- [Tools](https://docs.langchain.com/oss/python/langchain/tools)
-- [Agents](https://docs.langchain.com/oss/python/langchain/agents)
-- [Semantic search](https://docs.langchain.com/oss/python/langchain/knowledge-base)
-- [Chunking](https://docs.langchain.com/oss/python/langchain/chunking)
-- [LangChain v1 release notes](https://docs.langchain.com/oss/python/releases/langchain-v1)

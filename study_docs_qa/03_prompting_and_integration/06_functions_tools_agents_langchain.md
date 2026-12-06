@@ -22,7 +22,7 @@ A name, a description, and a parameter schema. With `@tool`, the function name, 
 A tool call fills `tool_calls`: a list of dicts with `name`, `args` (already a dict), and `id`. A normal reply leaves `tool_calls` empty and puts the answer in `.text`.
 
 **Question: What does `tool_choice` control?**
-Whether a call is required. By default the model chooses. `tool_choice="any"` forces some bound tool. `tool_choice` set to a tool's name forces that tool. A forced call still runs when the request does not fit the tool, so force one only when the bound tools include the one that request needs. Older examples used `"auto"` and `"none"`.
+Whether a call is required: by default the model chooses, `"any"` forces some bound tool, and a tool's name forces that tool. Force one only when the bound tools include the one that request needs, because a forced call still runs when the request does not fit. Older examples used `"auto"` and `"none"`.
 
 **Question: Why are there two model calls?**
 The first call only requests the tool. It does not contain the function's return value. Your code runs the tool, and the second call writes the sentence the user reads.

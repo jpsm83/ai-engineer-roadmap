@@ -21,8 +21,8 @@ GitHub's system for running automation when something happens in a repository. A
 **Question: In what order does a run happen?**
 The event matches `on` and its filters, then concurrency queues or cancels. The job `if` is evaluated before a matrix expands, and environment rules pass before a runner is assigned. Steps run in order, and each action's post step still runs when the main step failed.
 
-**Question: What from the 2020 tutorial should you stop copying?**
-Trigger on `main`, not `master`, and give `actions/setup-java` `distribution: temurin` plus the project's Java version (versions through v4 are deprecated). Publish with `docker/login-action` and `docker/build-push-action`, set `permissions`, pass files with artifacts because `needs` does not copy the workspace, and tag the image with `github.sha`.
+**Question: Which branch should a workflow trigger on?**
+The repository's default branch, `main`, not `master`. Use that name in `branches` filters and in guards such as `github.ref == 'refs/heads/main'`.
 
 ---
 
@@ -70,7 +70,7 @@ When the job needs a private network, a device, or a machine GitHub does not off
 ### Contexts, env, vars, and secrets
 
 **Question: What is a context, and which functions show up in a workflow?**
-A context is an object GitHub fills in before the step runs (`github`, `env`, `vars`, `secrets`, `steps`, `needs`, `matrix`, `inputs`, `runner`, `job`), read as `${{ github.sha }}`. An `if` is already an expression, so omit `${{ }}` there unless it starts with `!`. `success()`, `failure()`, `always()`, and `cancelled()` choose the status, `hashFiles()` builds a cache key, and untrusted event data must not sit inside `run` because expressions are substituted while the script is built.
+A context is an object GitHub fills in before the step runs (`github`, `env`, `vars`, `secrets`, `steps`, `needs`, `matrix`, `inputs`, `runner`, `job`), read as `${{ github.sha }}`. An `if` is already an expression, so omit `${{ }}` there unless it starts with `!`. `success()`, `failure()`, `always()`, and `cancelled()` choose the status, and `hashFiles()` builds a cache key.
 
 **Question: How do `env`, `vars`, and `secrets` differ, and which secret wins?**
 `env` is a runner variable set on the workflow, job, or step, and the more specific level wins. `vars` are configuration from the Actions settings (`${{ vars.NAME }}`) and `secrets` are masked credentials from that screen (`${{ secrets.NAME }}`). An environment value overrides a repository value, which overrides an organization value, so production credentials belong on the `production` environment.
@@ -85,7 +85,7 @@ Append `NAME=value` to `$GITHUB_ENV`. Later steps in the same job see `NAME`. Th
 ### Passing products, speeding up installs
 
 **Question: How does a later job read a string from an earlier step?**
-Give the step an `id` and append `name=value` to `$GITHUB_OUTPUT`. Map it in `jobs.<id>.outputs`, and the next job reads `needs.<id>.outputs.name`. Outputs are at most 1 MB per job and 50 MB for the whole run. An empty string is not set. A secret is redacted and that output is skipped.
+Give the step an `id` and append `name=value` to `$GITHUB_OUTPUT`, map it in `jobs.<id>.outputs`, and read `needs.<id>.outputs.name`. Outputs are at most 1 MB per job and 50 MB for the run; an empty string is not set, and a secret is redacted so that output is skipped.
 
 ```yaml
 jobs:
@@ -106,7 +106,7 @@ An **artifact** is a build product: upload with `actions/upload-artifact@v7` (`n
 Include the OS and a hash of the lockfile, for example `${{ runner.os }}-gradle-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties') }}`. A pull request can restore caches from its branch, the base branch, and the default branch, but a cache it saves lives on the merge ref and other branches cannot restore it. Events that run as the default branch and can be started by an outsider, such as `pull_request_target`, `issue_comment`, and `workflow_run`, get read-only cache access unless the file sets `cache-mode: write`.
 
 **Question: Why does a Docker build miss a jar that Gradle just compiled?**
-`docker/build-push-action` uses the Git checkout as its context unless you set `context: .`. Files created on the runner are invisible to that Git context. Check out, compile, then build with `context: .`, and point `COPY` at `build/libs/`. A Dockerfile that compiles inside the image can keep the default Git context.
+`docker/build-push-action` uses the Git checkout as its context unless you set `context: .`. Files created on the runner are invisible to that Git context, unless the Dockerfile compiles inside the image and you keep the default Git context. Check out, compile, then build with `context: .`, point `COPY` at `build/libs/`, and ship a JRE plus the jar with an exec-form `ENTRYPOINT ["java", "-jar", "app.jar"]`.
 
 ---
 
@@ -115,13 +115,13 @@ Include the OS and a hash of the lockfile, for example `${{ runner.os }}-gradle-
 ### The pipeline that runs on every change
 
 **Question: What should CI do on a pull request, and which actions install the toolchain?**
-Check out, install the JDK, restore the cache, and run the build and tests. It does not deploy or push an image, and `permissions: contents: read` is enough. Use `actions/checkout@v7`, `actions/setup-java@v6` with `distribution: temurin` and the project's `java-version`, then `gradle/actions/setup-gradle@v6` and `./gradlew build`. The Gradle action caches the user home and writes that cache on a push to the default branch, and `gradlew` plus `gradle/wrapper/` must be in the repository.
+On a pull request, check out, install the JDK, restore the cache, and run the build and tests, with `permissions: contents: read` and no image push. Use `actions/checkout@v7` and `actions/setup-java@v6` (`distribution: temurin` and the project's `java-version`; majors through v4 are deprecated), then `gradle/actions/setup-gradle@v6` and `./gradlew build`, with `gradlew` and `gradle/wrapper/` in the repo. The Gradle action caches the user home and writes that cache on a push to the default branch.
 
 **Question: How do you stop an old test run, and how does CI block a merge?**
 Put `concurrency` on the test job, with `group: ci-${{ github.ref }}` and `cancel-in-progress: true`. Keep this off the publish job, because a workflow-level group would cancel a publish that has already started. Each job is a status check. A ruleset requires that check by the job's `name`, or by the job id when `name` is absent.
 
 **Question: How do integration tests reach a database?**
-`services` starts a container beside the job on a Linux runner. Steps on the runner connect to `localhost` and the published port. Steps inside a job container use the service label as the hostname. The service dies with the runner. The official Postgres image requires `POSTGRES_PASSWORD`.
+`services` starts a container beside the job on a Linux runner: steps on the runner use `localhost` and the published port, and steps inside a job container use the service label as the hostname. The service dies with the runner. The official Postgres image requires `POSTGRES_PASSWORD`.
 
 ```yaml
 services:
@@ -134,7 +134,7 @@ services:
 ```
 
 **Question: Why did CI not start on a pull request from a fork?**
-Public repositories can require approval before workflows run for a first-time contributor or a fork. That approval is a setting. Dependabot pull requests get a read-only `GITHUB_TOKEN` and cannot read ordinary repository secrets.
+Public repositories can require approval before workflows run for a first-time contributor or a fork. Dependabot pull requests get the same read-only `GITHUB_TOKEN` and cannot read ordinary repository secrets.
 
 ---
 
@@ -166,8 +166,11 @@ Use **OpenID Connect**: the job needs `id-token: write`, the issuer is `https://
 **Question: What should `permissions` be?**
 As small as the job allows. Set `contents: read` on the workflow and add scopes only on the job that needs them; any permission you omit becomes `none`. `packages: write` publishes packages, `id-token: write` mints an OIDC token, and a write scope on a job that runs untrusted code is how a pull request takes the repository.
 
-**Question: Who can see a secret, and what is a script injection?**
-Anyone with write access can change a workflow so that it uses the repository secrets. A `pull_request` from a fork receives a read-only `GITHUB_TOKEN` and does not receive those secrets. Environment secrets stay unavailable until the environment's reviewers approve. Masking looks for the exact secret string, so register a derived value with `::add-mask::` and rotate any secret that reached a log. `${{ }}` is substituted while the shell script is being built, so put untrusted text such as a pull-request title in `env` and read the variable inside `run`.
+**Question: Who can see a secret?**
+Anyone with write access can change a workflow so that it uses the repository secrets. A `pull_request` from a fork receives a read-only `GITHUB_TOKEN` and does not receive those secrets. Environment secrets stay unavailable until reviewers approve, and masking matches the exact string, so register a derived value with `::add-mask::` and rotate any secret that reached a log.
+
+**Question: What is a script injection?**
+`${{ }}` is substituted while the shell script is being built, so put untrusted text such as a pull-request title in `env` and read the variable inside `run`.
 
 ```yaml
 - env:
@@ -176,10 +179,10 @@ Anyone with write access can change a workflow so that it uses the repository se
 ```
 
 **Question: How do `pull_request` and `pull_request_target` differ?**
-`pull_request` runs the workflow from the merge commit, checks that commit out, and withholds secrets. `pull_request_target` runs the workflow from the default branch, checks that branch out by default, and receives secrets and a token that can write. Checking out the fork and running its code is a **pwn request**. `actions/checkout@v7` refuses that fork checkout on `pull_request_target` unless the step sets `allow-unsafe-pr-checkout`. Prefer `pull_request` unless the job only does trusted work such as labeling.
+`pull_request` runs the workflow from the merge commit, checks that commit out, and withholds secrets. `pull_request_target` runs the default-branch workflow, checks that branch out by default, and receives secrets and a write token; checking out the fork and running its code is a **pwn request**, and `actions/checkout@v7` refuses that checkout unless `allow-unsafe-pr-checkout` is set. Prefer `pull_request` unless the job only does trusted work such as labeling.
 
 **Question: How do you pin an action, and what can a compromised action do?**
-Pin a full commit SHA from the action's own repository. A moving tag such as `@v7` can be moved, so it is only a convenience while you trust the publisher. Dependabot can open pull requests that bump those pins. Every step in the job shares the machine, the job's secrets, and the job's `GITHUB_TOKEN`. Keep `id-token: write` and delivery credentials on the deploy job, not on the job that builds untrusted pull-request code.
+Pin a full commit SHA from the action's own repository; a moving tag such as `@v7` can be moved, and Dependabot can open pull requests that bump those pins. Every step in the job shares the machine, the job's secrets, and the job's `GITHUB_TOKEN`. Keep `id-token: write` and delivery credentials on the deploy job, not on the job that builds untrusted pull-request code.
 
 ---
 
@@ -188,10 +191,10 @@ Pin a full commit SHA from the action's own repository. A moving tag such as `@v
 ### Actions, reusable workflows, and logs
 
 **Question: When is the reusable unit an action, and when is it a workflow?**
-An action is one step: JavaScript, a Docker container, or a composite action (`runs.using: composite` in its `action.yml`). A **reusable workflow** is an entire workflow. The callee has `on: workflow_call`. The caller invokes it as a job: `uses: ./.github/workflows/ci.yml` in the same repository, or `uses: org/repo/.github/workflows/ci.yml@ref` in another. Secrets are not visible in the callee unless the caller passes them or sets `secrets: inherit`.
+An action is one step: JavaScript, a Docker container, or a composite action (`runs.using: composite` in its `action.yml`). A **reusable workflow** is an entire workflow: the callee has `on: workflow_call`, and the caller invokes it as a job with `uses: ./.github/workflows/ci.yml` or `uses: org/repo/.github/workflows/ci.yml@ref`. Secrets are not visible in the callee unless the caller passes them or sets `secrets: inherit`.
 
 **Question: How do you debug a failed run?**
-Open the job log. The command is printed apart from its output. Re-run the failed jobs after a fix. For a deeper trace, set the repository secrets `ACTIONS_STEP_DEBUG` and `ACTIONS_RUNNER_DEBUG` to `true` and re-run, then remove them. Debug logs are a place a step can print a secret.
+Open the job log, where the command is printed apart from its output, and re-run the failed jobs after a fix. For a deeper trace, set the repository secrets `ACTIONS_STEP_DEBUG` and `ACTIONS_RUNNER_DEBUG` to `true` and re-run, then remove them. Debug logs are a place a step can print a secret.
 
 ---
 
@@ -217,77 +220,12 @@ Open the job log. The command is printed apart from its output. Re-run the faile
 
 ## Formulas
 
-`test` cancels when the branch moves. `image` runs only after `test` succeeds on a push to `main`, and a publish that has started is not cancelled. `java-version` must match the project. Add `merge_group` beside `pull_request` when the repository uses a merge queue.
-
-```yaml
-name: CI
-on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
-permissions:
-  contents: read
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    concurrency:
-      group: ci-${{ github.ref }}
-      cancel-in-progress: true
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-      - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew build
-  image:
-    needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    environment: production
-    concurrency:
-      group: production
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-      - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew build
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: true
-          tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
-```
-
-The image job checks out again because its machine is empty. Add `id-token: write` only on a job that assumes a cloud role. Pass a file when the next job must not rebuild:
-
-```yaml
-- uses: actions/upload-artifact@v7
-  with:
-    name: app-jar
-    path: build/libs/*.jar
-- uses: actions/download-artifact@v8
-  with:
-    name: app-jar
-    path: build/libs
-```
-
-The image the workflow copies is a JRE plus the jar, with an exec-form `ENTRYPOINT ["java", "-jar", "app.jar"]`. A cache key for anything except Gradle is `${{ runner.os }}-<tool>-${{ hashFiles('<lockfile>') }}` on `actions/cache@v6`. A callee workflow is `uses: ./.github/workflows/ci.yml` with `secrets: inherit`.
+- **Test concurrency:** `group: ci-${{ github.ref }}` with `cancel-in-progress: true`
+- **Publish guard:** `needs: test` and `github.event_name == 'push' && github.ref == 'refs/heads/main'`
+- **Image tag:** `ghcr.io/${{ github.repository }}:${{ github.sha }}`
+- **Deploy concurrency:** `group: production` with `cancel-in-progress: false`
+- **Artifact:** `actions/upload-artifact@v7` (`name`, `path`) then `actions/download-artifact@v8`
+- **Cache key:** `${{ runner.os }}-<tool>-${{ hashFiles('<lockfile>') }}` on `actions/cache@v6`
 
 ---
 

@@ -12,11 +12,8 @@ Fast-reference notes for TechWorld with Nana's *Docker Crash Course for Absolute
 **Question: What is Docker?**
 **Docker** packages an application with its libraries and runtime into an **image**, then runs that image as a **container**: an isolated process with its own filesystem. The same image starts the same way on every machine that has a Docker engine.
 
-**Question: What goes wrong when every developer installs services on the host?**
-Each person installs Postgres, Redis, and the rest on their own OS, so the steps differ and two versions of one service fight over the same files and ports. A container ships one version inside the image, and another tag can run beside it because each container has its own filesystem.
-
-**Question: How did a deploy work before containers, and what does an image change?**
-Operations received an artifact plus a written install guide, and a missing step or a conflicting library version broke the server. With images, they install the Docker runtime once, then start the application image and one image per dependency. The configuration that used to live in the guide is in the image.
+**Question: What goes wrong when every machine installs services on the host?**
+Each person installs Postgres, Redis, and the rest on their own OS, so versions differ and two copies fight over the same files and ports. A container ships one version in the image, so another tag can run beside it, and the configuration that used to live in a written install guide is in the image. Operations install the Docker runtime once, then start the application image and one image per dependency.
 
 ---
 
@@ -43,10 +40,10 @@ A Linux applications layer needs a Linux kernel, so a Windows kernel cannot run 
 Follow the current install page. Docker Desktop includes the **engine**, the CLI, Buildx, Compose, and a GUI, with separate Mac installers for Apple silicon and Intel. On a Linux server, install Engine from Docker's package repository (`docker-ce`, the CLI, containerd, Buildx, and the Compose plugin); the convenience script is for a test machine, not production.
 
 **Question: How do you know the engine is ready?**
-`docker version` prints a client section and a server section. `docker run hello-world` downloads a test image and prints a confirmation. Commands fail with a daemon error when the engine is stopped. `docker images` lists local images and `docker ps` lists running containers.
+`docker version` prints a client section and a server section. `docker run hello-world` downloads a test image and prints a confirmation. Commands fail with a daemon error when the engine is stopped.
 
 **Question: When do you use the GUI instead of the CLI?**
-The Desktop UI lists images and containers and can start, stop, and delete them. It drives the same engine as the CLI. The commands in this file are the ones a terminal and CI use.
+The Desktop UI lists images and containers and can start, stop, and delete them. It drives the same engine as the CLI.
 
 ---
 
@@ -55,7 +52,7 @@ The Desktop UI lists images and containers and can start, stop, and delete them.
 ### Image, container, and name
 
 **Question: What is an image, and what is a container?**
-An **image** is a read-only package: the applications layer, the runtime, files, and environment the process needs. A **container** is a running instance of that image. One image can start many containers. Stopping a container does not delete the image.
+An **image** is a read-only package of the applications layer, runtime, files, and environment; a **container** is a running instance, and one image can start many. Stopping a container does not delete the image.
 
 **Question: Which commands take an image, and which take a container?**
 `docker pull`, `docker build`, `docker images`, and `docker rmi` take an image. `docker run` creates a container from an image. `docker ps`, `docker logs`, `docker stop`, `docker start`, and `docker rm` take a container id or name.
@@ -64,10 +61,10 @@ An **image** is a read-only package: the applications layer, the runtime, files,
 A **registry** stores images. **Docker Hub** is the default, so `nginx` means Hub unless you name another host. A **repository** is one application in that registry, and a **tag** is a label on one build. `nginx:1.30` is repository `nginx`, tag `1.30`. A private name looks like `registry.example.com/team/node-app:1.0`.
 
 **Question: What is a Docker Official Image, and when is a registry private?**
-A **Docker Official Image** is curated with the upstream project. Prefer it to an unreviewed image of the same software. Use a private repository when the image is your application. Hub can host private repositories. A company registry is where CI pushes and servers pull.
+A **Docker Official Image** is curated with the upstream project, so prefer it to an unreviewed image of the same software. Use a private repository when the image is your application: Hub can host one, and a company registry is where CI pushes and servers pull.
 
 **Question: What happens if you omit the tag, and what should you run instead?**
-Docker uses the tag `latest`. It is only a label, and a later pull can change what it points at. Run a specific tag, such as `nginx:1.30` (the current stable line) or `postgres:19`, not `latest` and not a retired tag such as the course's `nginx:1.23`.
+Docker uses the tag `latest`. It is only a label, and a later pull can change what it points at. Run a specific tag, such as `nginx:1.30` (the current stable line) or `postgres:19`, not `latest` and not a retired tag.
 
 **Question: When do you pin an image by digest?**
 A **digest** (`name:tag@sha256:…`) names one immutable build, so a rebuild of the tag cannot change the base. A digest does not pick up security fixes by itself, so bump the pin when you rebuild, and scan the image. Docker Scout is the scanner the Docker docs describe.
@@ -96,7 +93,7 @@ The process listens on Docker's network, so the host reaches it only with `-p ho
 ### Instructions
 
 **Question: What is a Dockerfile, and which base image do you start from?**
-A **Dockerfile** is the recipe for an image. Each instruction adds a layer, and `FROM` sets the **base image**. A Node app uses a current Node LTS tag such as `node:26-alpine` (**Alpine** is small and uses musl; if a native dependency fails, use `node:26-slim`; the course's `node:19-alpine` is end of life).
+A **Dockerfile** is the recipe for an image: each instruction adds a layer, and `FROM` sets the **base image**. A Node app uses a current Node LTS tag such as `node:26-alpine`, or `node:26-slim` if a native dependency fails on musl. `node:19-alpine` is end of life.
 
 **Question: How do full, slim, Alpine, distroless, and scratch differ?**
 A full language image includes the build tools. **Slim** drops the extra OS packages. Alpine is smaller and uses musl. **Distroless** keeps runtime files and has no shell. **`scratch`** is empty, so the final process must be a static binary, and anything else, such as CA certificates for HTTPS, has to be copied in.
@@ -111,7 +108,7 @@ Layers are only added. A later `RUN rm` hides the file, but the bytes stay in th
 The shell form runs under a shell that does not forward signals, so the app is not PID 1 and `docker stop` waits out the grace period. Use `CMD ["node", "server.js"]`. A normal build warns about the shell form (`JSONArgsRecommended`), and `docker build --check` reports that warning and a secret-like `ARG` or `ENV` without building.
 
 **Question: What does a minimal Node Dockerfile look like?**
-Copy the lockfile before the source so `npm ci` stays cached when only code changes. `npm ci` installs the lockfile. `USER node` drops root after the install. The official Node image provides that user.
+Copy the lockfile before the source so `npm ci` stays cached, then `USER node` (the official image provides that user).
 
 ```dockerfile
 FROM node:26-alpine
@@ -157,7 +154,7 @@ Run dependencies as containers. The app can still run on the host. A commit star
 ### Cleanup
 
 **Question: How do you delete containers and images, and how do you look inside one?**
-`docker rm` removes a stopped container, `docker rm -f` stops it first, and `docker rmi` removes an image nothing still references. `docker run --rm` deletes the container on exit, which is right for a one-off command and wrong for a database. `docker system prune` removes stopped containers, unused networks, and dangling images, and with `-a` unused images too, but it deletes volumes only with `--volumes`. `docker exec -it web sh` opens a shell (Alpine has `sh`, not `bash`) and leaves the container running.
+`docker rm` removes a stopped container and `docker rm -f` stops it first; `docker rmi` removes an image nothing still references, and `docker run --rm` deletes the container on exit (right for a one-off, wrong for a database). `docker system prune` removes stopped containers, unused networks, and dangling images (`-a` includes unused images) and deletes volumes only with `--volumes`. `docker exec -it web sh` opens a shell (Alpine has `sh`, not `bash`) and leaves the container running.
 
 ### Data, config, and networks
 
@@ -175,10 +172,10 @@ The official image will not start unless `POSTGRES_PASSWORD` is set. The officia
 `-e KEY=value` or `--env-file .env` sets configuration at start, so it is not copied into the image. `ENV` is a non-secret default, and a value in `ENV` or `ARG` stays in the image history. A **secret mount** exists only for one `RUN`: `docker build --secret id=token,env=TOKEN` and `RUN --mount=type=secret,id=token`, which reads `/run/secrets/token`.
 
 **Question: How do two containers find each other?**
-Put them on a user-defined network. The container name is the DNS name, and the app uses the container port. The default bridge network does not resolve container names. **Compose** creates the network for you and uses the service name as the hostname.
+Put them on a user-defined network so the container name is the DNS name and the app uses the container port; the default bridge does not resolve names. **Compose** creates that network and uses the service name as the hostname.
 
 **Question: What restart policy should a long-running container use?**
-`--restart unless-stopped` starts it again after a crash or a daemon reboot, and leaves it stopped if you stopped it. `always` also restarts one you stopped, after the daemon restarts. `on-failure` restarts only on a non-zero exit. The default is `no`.
+`--restart unless-stopped` starts the container again after a crash or a daemon reboot and leaves it stopped if you stopped it. `always` also restarts one you stopped after the daemon restarts, `on-failure` restarts only on a non-zero exit, and the default is `no`.
 
 ### Compose and publish
 
@@ -206,7 +203,7 @@ volumes:
   pgdata:
 ```
 
-`service_started`, and the short form that only lists the service name, wait until the dependency container has started, not until it accepts connections. Use `condition: service_healthy` with a healthcheck when the app must not start early. The app should still retry its first connection. The hostname is the service name, `db`.
+`service_started`, and the short form that only lists the service name, wait until the dependency container has started, not until it accepts connections; use `condition: service_healthy` with a healthcheck when the app must not start early, and the app should still retry. The hostname is the service name, `db`.
 
 **Question: How do you push an image, and how should CI tag it?**
 `docker login`, tag the image with the full repository name, then `docker push` that tag. In CI, tag with the commit SHA so a rollback deploys a previous SHA. A floating tag such as `latest` may move too, but the deploy should pin the SHA, and the pipeline that built the image is what pushes it.

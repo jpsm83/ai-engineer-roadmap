@@ -5,7 +5,7 @@ Fast-reference notes for Matt Pocock's *AI Coding Crash Course* (AI Hero).
 
 ---
 
-## The session
+## Part 1 — The session
 
 **Question: What is Claude Code?**
 A terminal **harness** around a Claude model. It adds filesystem tools, a Bash tool, search, permissions, context management, and checkpoints, which together make it a coding agent.
@@ -48,7 +48,7 @@ At a phase boundary inside the same task, when you need the intent and a smaller
 
 ---
 
-## Prompting
+## Part 2 — Prompting
 
 **Question: What makes a good terminal prompt?**
 State the goal, the relevant files, the constraints, and the acceptance criteria. A specific request with a concrete check beats a broad instruction such as "improve the app".
@@ -73,7 +73,7 @@ Point at the specific behavior and the evidence, such as the failing check and t
 
 ---
 
-## IDE review
+## Part 3 — IDE review
 
 **Question: How does Claude Code fit an IDE?**
 It can run in the IDE terminal, and `/ide` manages IDE integrations. The harness is still Claude Code, and the IDE adds a place to read the diff.
@@ -86,7 +86,7 @@ Open the relevant file, select the function, and reference it with `@`. That giv
 
 ---
 
-## Checkpoints
+## Part 4 — Checkpoints
 
 **Question: What is a checkpoint?**
 A checkpoint is a restore point for the files Claude's edit tools changed. Keep durable history in Git, because a checkpoint is a harness snapshot of those edits.
@@ -102,7 +102,7 @@ Any edit the checkpoint was holding, including work you wanted to keep. Commit o
 
 ---
 
-## The shell
+## Part 5 — The shell
 
 **Question: How does Claude Code run shell commands?**
 Through the **Bash tool**. The model emits a tool call, the harness checks permissions, runs the command, and returns the output as a tool result.
@@ -127,7 +127,7 @@ Ask for the relevant lines, or have the agent write the output to a file and sea
 
 ---
 
-## Permissions
+## Part 6 — Permissions
 
 **Question: What is a permission prompt?**
 A pause before a tool call the current mode and rules do not already allow. `Esc` on that prompt declines the call, and Claude can try a different approach. `Shift+Tab` on that prompt can allow the action for the rest of the session when that option is offered.

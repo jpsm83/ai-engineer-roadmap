@@ -5,7 +5,7 @@ Fast-reference notes for Matt Pocock's *AI Coding Crash Course* (AI Hero).
 
 ---
 
-## Model and harness
+## Part 1 — Model and harness
 
 **Question: What is a model?**
 The **parameters**, the frozen numbers produced by training. A model is stateless and does only **next-token prediction**: tokens in, one likely next token out, repeated.
@@ -30,7 +30,7 @@ It is reasoning from an old **tool result**. The environment moved, but the snap
 
 ---
 
-## Non-determinism
+## Part 2 — Non-determinism
 
 **Question: What is non-determinism?**
 The same prompt can produce different output on different runs. The model samples the next token from a probability distribution rather than always picking the single most likely one.
@@ -46,7 +46,7 @@ A small early difference changes the tokens that follow, and the error compounds
 
 ---
 
-## Turns and requests
+## Part 3 — Turns and requests
 
 **Question: What is a model provider request?**
 One round-trip from the harness to the provider. The harness sends the full context, and the provider returns one response, a tool call or a final answer.
@@ -65,7 +65,7 @@ It may be chaining many tool calls, and output tokens are generated one at a tim
 
 ---
 
-## Sessions and context
+## Part 4 — Sessions and context
 
 **Question: What is a session?**
 One bounded run of interaction. It starts empty and accumulates messages and tool results until you clear it, leave, or summarize the history.
@@ -87,7 +87,7 @@ The instruction is still in context, but **attention degradation** has diluted i
 
 ---
 
-## Smart zone and dumb zone
+## Part 5 — Smart zone and dumb zone
 
 **Question: What is the smart zone?**
 The early part of a session where the agent is sharp, focused, and good at recall. Attention relationships are least strained, and the context is still task-relevant.
@@ -106,7 +106,7 @@ Do one task per session, keep the context small, clear or compact at natural bou
 
 ---
 
-## Statelessness
+## Part 6 — Statelessness
 
 **Question: What does stateless mean?**
 Carries no information forward. The model is stateless across requests and sessions, and the harness manufactures continuity by re-sending or reloading context.
@@ -125,7 +125,7 @@ The **environment**, usually the filesystem. Files written during one session ca
 
 ---
 
-## Cost
+## Part 7 — Cost
 
 **Question: What are input and output tokens?**
 **Input tokens** are everything the harness sends: system prompt, history, and tool results. **Output tokens** are everything the model generates, including tool calls.
@@ -147,7 +147,7 @@ Clear or compact between tasks, keep tool results small, avoid unnecessary tool 
 
 ---
 
-## Hallucination
+## Part 8 — Hallucination
 
 **Question: What is hallucination?**
 Confidently wrong model output. **Factuality** hallucinations invent facts, and **faithfulness** hallucinations drift from information that is actually loaded.
@@ -172,7 +172,7 @@ Confidently agreeable output that follows your tone instead of the evidence. Ask
 
 ---
 
-## Effort and model choice
+## Part 9 — Effort and model choice
 
 **Question: How do you set effort in Claude Code?**
 `/effort` sets reasoning depth for the session. `ultrathink` asks for deeper reasoning on that one turn and leaves the session effort unchanged. `think`, `think hard`, and `think harder` are ordinary prompt text.
@@ -197,7 +197,7 @@ Yes. `/model` switches the model and the conversation continues.
 
 ---
 
-## Subagents
+## Part 10 — Subagents
 
 **Question: What is a subagent?**
 The Agent tool launches a subagent with its own context window. The older name is Task. It reports one result back to the parent.

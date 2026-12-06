@@ -4582,7 +4582,7 @@ AI Engineering Notebook | 141 / 179
 ### 41.5 Step by Step
 
 1. Define supported modalities and questions, e.g. “find the moment the demo failed”
-2. Audio: transcribe completed files with the provider's current speech-to-text model. On the OpenAI API that model is `gpt-transcribe`; the older name is Whisper (`whisper-1` is deprecated). Store a time range per segment. Add speaker labels only when the model you call still returns them
+2. Audio: transcribe completed files with the provider's current speech-to-text model. On the OpenAI API, start with `gpt-transcribe`, which returns the transcript text and detected languages, not segment timestamps. Time ranges for retrieval come from how you split the audio. Segment timestamps in the API response are the deprecated `whisper-1` path (`verbose_json` and `timestamp_granularities`), not `gpt-transcribe`. Add speaker labels only when the model you call returns them
 3. Images: OCR for text, caption with a vision model, and embed with a multimodal model
 4. Video: detect scenes, sample keyframes, caption them, align with the transcript, store in 30-60 s segments
 5. Index text segments in BM25 plus a text vector index; image and frame vectors in a second index
