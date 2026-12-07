@@ -226,10 +226,10 @@ Whiteboard "what happens between sending a prompt and receiving a token," includ
 #### 3.3 AI-Assisted Engineering Workflows
 > 🔥 **Video Step 9:** use AI tools (Cursor, Claude Code, Warp) daily — it multiplies output and teaches you how to design your own AI systems.
 
-- [ ] Code generation, debugging & refactoring with AI agents
-- [ ] Large-codebase context and multi-file navigation
-- [ ] Test generation & validation
-- [ ] Spec-driven development with coding agents
+- [x] Code generation, debugging & refactoring with AI agents
+- [x] Large-codebase context and multi-file navigation
+- [x] Test generation & validation
+- [x] Spec-driven development with coding agents
 - [x] AI Hero: AI Coding Crash Course — agent skills, steering, planning workflows (aihero.dev)
 
 **Skip unless a job requires it:** Open WebUI, Llama.cpp, local GGUF quantization. These are self-hosting concerns, not application-building concerns. Add later only if you need on-prem inference.
@@ -251,7 +251,7 @@ Whiteboard "what happens between sending a prompt and receiving a token," includ
 - [x] ✅ `Claude Code: A Highly Agentic Coding Assistant` (Anthropic) — 2h
 - [x] ✅ `Spec-Driven Development with Coding Agents` (JetBrains) — 1h16m
 - [x] ✅ `AI Coding Workflows: From Cloud to Local` (JetBrains) — 1h32m
-- [ ] ✅ `AI Code Review` (Qodo) — 1h4m
+- [x] ✅ `AI Code Review` (Qodo) — 1h4m
 
 ### 📚 Resource Hub (Phase 3)
 
