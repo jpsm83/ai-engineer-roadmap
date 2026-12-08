@@ -4,9 +4,14 @@ Diff-only code reviewer - reviews only the changed lines without context.
 import os
 from openai import OpenAI
 
+# Older diff-only reviewer. None of the three lesson scripts import it.
+# They call review() in reviewer.py instead. This client is also built at
+# import time, so a caller still has to load the key first.
 client = OpenAI(api_key=os.getenv('OPENAI_API_KEY'))
 
 
+# Template for a review that never receives context. The only placeholders
+# are title and diff. The model is still asked for ISSUE / SEVERITY lines.
 DEFAULT_DIFF_ONLY_PROMPT = """You are a code security reviewer. Review ONLY the code changes shown below and identify security vulnerabilities, bugs, and critical issues.
 
 PR Title: {title}
@@ -24,6 +29,10 @@ SEVERITY: <high|medium|low>
 Focus on actual security vulnerabilities and bugs, not minor style issues."""
 
 
+# Fills title and diff, then calls gpt-4o at temperature 0.3.
+# reviewer.review uses gpt-4o-mini at temperature 0. The return is
+# approach "diff-only", findings, and pr_id. On failure, findings is
+# empty and error is set.
 def review_diff_only(pr: dict, custom_prompt: str = None) -> dict:
     """
     Review a PR using only the diff (no surrounding context).
@@ -68,6 +77,9 @@ def review_diff_only(pr: dict, custom_prompt: str = None) -> dict:
         }
 
 
+# Pairs a line that starts with ISSUE: with the following SEVERITY: line.
+# Unlike reviewer.parse_findings, this copy does not strip markdown, so a
+# heading such as "### ISSUE:" would be skipped.
 def parse_findings(content: str) -> list:
     """Parse the review output into structured findings."""
     findings = []

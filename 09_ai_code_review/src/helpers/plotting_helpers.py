@@ -5,6 +5,9 @@ Keeps Plotly figure construction out of the notebook so cells read as comparison
 import plotly.graph_objects as go
 
 
+# Lesson 03's grouped bars. metric_names is the x axis. The two value
+# lists have to be in that same order. The y axis runs to 1.1 so the
+# percent labels can sit outside the bars. show() opens the browser.
 def plot_general_vs_ensemble(metric_names: list, general_values: list, ensemble_values: list):
     """
     Show a grouped bar chart comparing General vs Ensemble across metrics.
@@ -46,6 +49,9 @@ def plot_general_vs_ensemble(metric_names: list, general_values: list, ensemble_
     fig.show()
 
 
+# Not called by the lesson script. One point per approach: x is recall,
+# y is precision. The dashed line is y = x. Each dict needs name, metrics,
+# color, and size.
 def plot_precision_recall(approaches: list):
     """
     Show a precision-recall scatter plot comparing multiple approaches.
@@ -87,6 +93,8 @@ def plot_precision_recall(approaches: list):
     fig.show()
 
 
+# One Precision / Recall / F1 line. The lesson script prints its own
+# summary and does not call this.
 def print_approach_metrics(name: str, metrics: dict):
     """Print a one-line Precision/Recall/F1 summary for an approach."""
     print(f"  {name}: P={metrics['precision']:.1%}, R={metrics['recall']:.1%}, F1={metrics['f1']:.1%}")

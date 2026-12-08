@@ -5,9 +5,15 @@ The ONLY difference between diff-only and context-aware review is whether contex
 import os
 from openai import OpenAI
 
+# Built at import time. Lessons have to load the .env before they import
+# this module, or the client is created with an empty key.
 client = OpenAI(api_key=os.getenv('OPENAI_API_KEY'))
 
 
+# The one template both the diff-only and the context-aware pass fill in.
+# The five placeholders have to stay: title, task_section, diff,
+# context_section, instructions. The model is asked to answer in
+# ISSUE / SEVERITY lines. parse_findings reads that shape.
 DEFAULT_REVIEW_PROMPT = """You are a code security reviewer. Your job is to review code changes and identify security vulnerabilities, bugs, and critical issues.
 
 PR Title: {title}
@@ -29,6 +35,13 @@ SEVERITY: <high|medium|low>
 Focus on actual security vulnerabilities and bugs, not minor style issues."""
 
 
+# The function every lesson calls. Empty context means diff-only: the
+# instructions tell the model to review only the diff. Non-empty context
+# adds the pattern block, and task_context adds the task block.
+# custom_prompt replaces the template but must have the same five
+# placeholders. chat.completions.create uses gpt-4o-mini at temperature 0.
+# The return is approach, findings, pr_id, and has_context. On failure,
+# findings is empty and error is set, so the scorer still has a dict.
 def review(pr: dict, context: str = None, task_context: str = None, custom_prompt: str = None) -> dict:
     """
     Review a PR with optional context and task information.
@@ -139,6 +152,10 @@ Look for deviations from established patterns:
         }
 
 
+# Walks the completion line by line. Markdown marks are stripped, then an
+# ISSUE line is paired with the following SEVERITY line into
+# {issue, severity}. Anything else is ignored. The scorers compare the
+# issue strings, not the raw completion.
 def parse_findings(content: str) -> list:
     """
     Parse the review output into structured findings.

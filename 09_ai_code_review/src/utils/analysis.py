@@ -6,6 +6,13 @@ from src.data.sample_prs import load_all_prs
 from src.utils.display import print_table
 
 
+# Lesson 01's last table. results is what evaluate_reviewers returned.
+# It reloads the 15 PRs and zips them with detailed_results by position,
+# so that order has to match load_all_prs. context_only takes the first
+# (context true positives minus diff-only true positives) expected issues.
+# missed_by_both takes the first unmatched count. Neither looks up which
+# sentence actually matched. Both lists are capped at 5. The frame is one
+# row per PR with an arrow for which arm found more.
 def analyze_findings(results: dict) -> dict:
     """
     Analyze which issues were caught by each approach.
@@ -76,6 +83,8 @@ def analyze_findings(results: dict) -> dict:
     }
 
 
+# Prints the two lists from analyze_findings, then the per-PR frame
+# through print_table. An empty list prints "(none)".
 def display_findings_summary(findings_summary: dict):
     """
     Print the context-only / missed-by-both issue lists and show the per-PR table

@@ -4,9 +4,14 @@ Context-aware code reviewer - reviews changes with relevant surrounding code con
 import os
 from openai import OpenAI
 
+# Older context-aware reviewer. The lesson scripts do not import it.
+# They pass context into review() instead. Same import-time client.
 client = OpenAI(api_key=os.getenv('OPENAI_API_KEY'))
 
 
+# Template that always expects a context block. Placeholders are title,
+# diff, and context. There is no task_context slot. The model is asked
+# to report places the new code breaks a pattern shown in that context.
 DEFAULT_CONTEXT_AWARE_PROMPT = """You are a code reviewer with deep knowledge of this codebase. Your job is to review new code changes and ensure they follow the established security patterns and best practices already used in the codebase.
 
 PR Title: {title}
@@ -37,6 +42,9 @@ Examples of issues to catch:
 Only report issues where the new code deviates from established patterns, not minor style issues."""
 
 
+# Reads context off the PR dict itself, pr['context'], not as its own
+# argument. That is the hand-written pattern string from sample_prs.
+# gpt-4o, temperature 0.3. The return uses approach "context-aware".
 def review_with_context(pr: dict, custom_prompt: str = None) -> dict:
     """
     Review a PR using the diff AND relevant surrounding context.
@@ -83,6 +91,8 @@ def review_with_context(pr: dict, custom_prompt: str = None) -> dict:
         }
 
 
+# Same pairing as diff_only_reviewer.parse_findings: a line must start
+# with ISSUE: or SEVERITY:. Markdown headings are not stripped.
 def parse_findings(content: str) -> list:
     """Parse the review output into structured findings."""
     findings = []
