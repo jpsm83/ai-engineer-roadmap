@@ -5,6 +5,11 @@ from src.review_agents.reviewer import review
 from src.utils.matching import find_best_match, match_findings
 
 
+# Lesson 01's full score. For each PR, review() runs twice. The only
+# difference is context=None versus that PR's stored context and task text.
+# custom_prompt is forwarded to both, so a swapped template still hits
+# both arms. The return has aggregate metrics plus detailed_results.
+# analyze_findings indexes detailed_results in this same PR order.
 def evaluate_reviewers(prs: list, custom_prompt: str = None) -> dict:
     """
     Evaluate both diff-only and context-aware reviewers across all PRs.
@@ -45,6 +50,11 @@ def evaluate_reviewers(prs: list, custom_prompt: str = None) -> dict:
     }
 
 
+# One review against one PR's expected_issues. find_best_match at 0.3
+# picks a found issue, and that found index is consumed so it cannot
+# credit a second expected issue. true_positives is the matched expected
+# count. false_negatives are expected but unmatched. false_positives are
+# findings that matched nothing.
 def evaluate_single_review(review: dict, pr: dict) -> dict:
     """
     Evaluate a single review against expected issues.
@@ -87,6 +97,10 @@ def evaluate_single_review(review: dict, pr: dict) -> dict:
     }
 
 
+# Sums the per-PR counts from evaluate_single_review.
+# precision is tp / (tp + fp), recall is tp / (tp + fn), F1 is the
+# harmonic mean. A zero denominator stays 0. Lesson 01's chart reads
+# precision, recall, and f1 from this dict.
 def calculate_metrics(results: list) -> dict:
     """
     Calculate aggregate precision, recall, and F1 score.
@@ -116,6 +130,11 @@ def calculate_metrics(results: list) -> dict:
     }
 
 
+# Lesson 02's list shape: each item has review and expected, not the
+# true_positives counts above. match_findings decides which expected
+# issues were hit. Unlike evaluate_single_review, it does not reserve a
+# found issue, so two expected issues can match the same finding.
+# The return is only precision, recall, and f1.
 def calculate_metrics_from_results(results: list) -> dict:
     """
     Calculate metrics from a list of review results (Notebook 2 format).

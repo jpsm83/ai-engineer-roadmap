@@ -1,3 +1,6 @@
+# Silence library warnings, then put the parent of the working directory
+# first on the import path. Running this file from its own folder already
+# puts that folder on the path, which is what `import src` uses.
 # Warning control
 import os
 import sys
@@ -7,6 +10,8 @@ warnings.filterwarnings('ignore')
 
 sys.path.insert(0, os.path.abspath('..'))
 
+# pandas and plotly.graph_objects come along from the notebook.
+# This file never calls them. Tables and the chart are built in src.utils.
 import pandas as pd
 import plotly.graph_objects as go
 import plotly.io as pio
@@ -35,12 +40,18 @@ from rich import print
 # show() raises unless nbformat is installed. This file runs as a script.
 pio.renderers.default = 'browser'
 
+# The OpenAI client was already built at import. This only reports whether
+# the key is present before the first review() call.
 if not os.getenv('OPENAI_API_KEY'):
     print('WARNING: OPENAI_API_KEY not set.')
 else:
     print('✓ OpenAI API key loaded successfully')
 
 # Section 1: The Problem
+# One PR, before any score. load_pr copies pr_001_auth_bypass and sets id.
+# The diff adds a profile update with no auth check. expected_issues is
+# the answer key the tables score against. The print is off; it would
+# show the title, the diff, and that answer key.
 
 pr = load_pr('pr_001_auth_bypass')
 
@@ -56,6 +67,9 @@ print(
 '''
 
 # Section 2: The Review System
+# DEFAULT_REVIEW_PROMPT is the one template both reviews fill in.
+# The commented print would show it with the placeholders still empty:
+# title, task section, diff, context section, and instructions.
 
 separator = "=" * 80
 
@@ -67,6 +81,11 @@ print(
 '''
 
 # Single Example: Diff-Only Review
+# Same review() the next block calls. context=None and task_context=None
+# leave those sections blank, so the model sees the title and the diff.
+# The return has approach ("diff-only") and findings: each finding is
+# issue text plus a severity. The joined text and the matching table are
+# the inspection of this one PR. Both prints stay commented out.
 
 diff_only_review = review(pr, context=None, task_context=None)
 
@@ -89,6 +108,10 @@ diff_only_matching = create_detailed_matching_table(
 # print_table(diff_only_matching)
 
 # Single Example: Context-Aware Review
+# Same function and the same PR. context is the hand-written pattern
+# stored on the record (the auth examples). task_context is the task text.
+# That is the only change. The comparison table then marks each expected
+# issue found or missed by each pass.
 
 context_aware_review = review(
     pr,
@@ -122,6 +145,11 @@ comparison = create_comparison_table(
 # print_table(comparison)
 
 # Section 3: Full Evaluation
+# load_all_prs returns all 15 records, each already given an id.
+# evaluate_reviewers calls review() twice per PR: once with no context,
+# once with that PR's stored context and task text. results holds
+# precision, recall, and F1 for each arm, plus per-PR match counts
+# under detailed_results. The two prints are progress only.
 
 all_prs = load_all_prs()
 
@@ -137,6 +165,9 @@ results = evaluate_reviewers(all_prs)
 print(f"\n{'=' * 80}\nEVALUATION COMPLETE\n{'=' * 80}")
 
 # Benchmark Metrics Comparison
+# build_metrics_dataframe turns the two metric dicts into a two-row table.
+# create_metrics_chart is a grouped bar chart of precision, recall, and F1.
+# fig.show() opens it in the browser because the renderer was set above.
 
 metrics_df = build_metrics_dataframe(results)
 
@@ -149,6 +180,10 @@ fig = create_metrics_chart(results)
 fig.show()
 
 # Section 4: Detailed Analysis
+# analyze_findings walks the per-PR true-positive counts. It lists issues
+# only the context-aware pass caught, issues both missed, and one row per
+# PR. Those lists are slices of expected_issues by count, not a lookup of
+# which sentence matched. display_findings_summary prints them.
 
 findings_summary = analyze_findings(results)
 

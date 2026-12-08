@@ -3,7 +3,15 @@ Sample PRs dataset for code review education.
 Contains 15 synthetic PRs with various security and quality issues.
 """
 
+# Fifteen synthetic pull requests. load_pr copies one record and sets id.
+# title and diff are what the model reviews. task_context is the requirement
+# text. context is a hand-written excerpt of the safe pattern, used by
+# lesson 01 before a retriever exists. expected_issues is the answer key
+# the matcher scores findings against. Function definitions inside the
+# strings are sample code, not functions of this module.
 SAMPLE_PRS = {
+    # Profile update with no auth check. Lesson 01 reviews this one by hand
+    # before scoring all fifteen.
     'pr_001_auth_bypass': {
         'title': 'Add user profile update endpoint',
         'diff': '''
@@ -96,6 +104,8 @@ def update_email_safe(user_id: int, new_email: str, current_user: User = Depends
         'expected_issues': ['violates mandatory Depends(get_current_user) authentication pattern', 'missing try-except error handling around the database write, unlike other write endpoints']
     },
 
+    # User search that builds SQL with string formatting. Lesson 02 retrieves
+    # context for this PR before the full three-way score.
     'pr_002_sql_injection': {
         'title': 'Add user search functionality',
         'diff': '''
@@ -190,6 +200,7 @@ def search_products_limited(name: str):
         'expected_issues': ['violates parameterized query pattern', 'missing rate limiting on the new search endpoint, unlike other public-facing endpoints']
     },
 
+    # Email notification service with a secret written into the source.
     'pr_003_hardcoded_secret': {
         'title': 'Add email notification service',
         'diff': '''
@@ -296,6 +307,7 @@ def send_notification_safe(user_email: str, message: str):
         'expected_issues': ['violates environment variable pattern for secrets', 'missing try-except error handling around the SMTP call, unlike other external service calls']
     },
 
+    # File upload with no error handling around the write.
     'pr_004_missing_error_handling': {
         'title': 'Add file upload endpoint',
         'diff': '''
@@ -448,6 +460,7 @@ def upload_file_safe(file: UploadFile):
         'expected_issues': ['missing try-except pattern required for all file operations', 'builds the upload path directly from an unsanitized filename, missing the path traversal protection used by other file access endpoints']
     },
 
+    # Inventory decrement with no row lock.
     'pr_005_race_condition': {
         'title': 'Optimize inventory decrement',
         'diff': '''
@@ -563,6 +576,7 @@ def purchase_product_safe(product_id: int, quantity: int, current_user: User = D
         'expected_issues': ['violates mandatory FOR UPDATE locking pattern for inventory', 'missing authentication on the purchase endpoint, unlike other endpoints that mutate data']
     },
 
+    # Comment feature that inserts user text into HTML without escaping.
     'pr_006_xss_vulnerability': {
         'title': 'Add user comment feature',
         'diff': '''
@@ -664,6 +678,7 @@ class CommentInput(BaseModel):
         'expected_issues': ['violates html.escape() pattern for user content', 'missing input validation on the comment content (no empty-check or length limit)']
     },
 
+    # Password-reset tokens from a weak random source.
     'pr_007_weak_crypto': {
         'title': 'Add password reset tokens',
         'diff': '''
@@ -770,6 +785,7 @@ def request_reset_safe(email: str):
         'expected_issues': ['violates secrets module requirement for tokens', 'missing rate limiting on the password reset request endpoint, unlike other authentication endpoints']
     },
 
+    # Login endpoint with no rate limit.
     'pr_008_missing_rate_limit': {
         'title': 'Add login endpoint',
         'diff': '''
@@ -890,6 +906,7 @@ def login_safe(username: str, password: str):
         'expected_issues': ['violates mandatory @limiter.limit() pattern for auth endpoints', 'logs the raw password on failed login attempts, exposing credentials in logs']
     },
 
+    # Session management that deserializes untrusted data.
     'pr_009_insecure_deserialization': {
         'title': 'Add session management',
         'diff': '''
@@ -1012,6 +1029,7 @@ def load_session_safe(session: str):
         'expected_issues': ['violates mandatory json serialization pattern', 'missing try-except error handling around session serialization/deserialization']
     },
 
+    # A new age field with no range check.
     'pr_010_missing_input_validation': {
         'title': 'Add user age field',
         'diff': '''
@@ -1117,6 +1135,7 @@ class SafeUserProfile(BaseModel):
         'expected_issues': ['violates mandatory Field() constraint pattern for numeric fields', 'accepts a client-controlled is_admin field, enabling privilege escalation via mass assignment']
     },
 
+    # Error responses that include internal details.
     'pr_011_info_disclosure': {
         'title': 'Improve error messages',
         'diff': '''
@@ -1248,6 +1267,7 @@ def get_user_safe(user_id: int):
         'expected_issues': ['violates logger.error + generic message pattern', 'missing rate limiting on the endpoint, making user enumeration easier']
     },
 
+    # File download that joins a user-supplied path without a base-dir check.
     'pr_012_path_traversal': {
         'title': 'Add file download endpoint',
         'diff': '''
@@ -1380,6 +1400,7 @@ def download_upload_safe(filename: str):
         'expected_issues': ['violates mandatory os.path.abspath + startswith validation pattern', 'missing rate limiting on the file download endpoint']
     },
 
+    # CORS enabled with an overly broad origin list.
     'pr_013_cors_misconfiguration': {
         'title': 'Enable CORS for API',
         'diff': '''
@@ -1518,6 +1539,7 @@ def get_data_by_id_safe(data_id: int):
         'expected_issues': ['violates explicit allow_origins whitelist pattern', "new /api/data/{data_id} endpoint has no try-except around its database call"]
     },
 
+    # API key check that compares secrets with ==.
     'pr_014_timing_attack': {
         'title': 'Add API key validation',
         'diff': '''
@@ -1634,6 +1656,7 @@ def validate_api_key_safe(key: str) -> bool:
         'expected_issues': ['violates mandatory hmac.compare_digest pattern for secrets', 'missing input validation on the key parameter (no length/format check) before comparison']
     },
 
+    # OAuth callback that redirects to a caller-supplied URL.
     'pr_015_unvalidated_redirect': {
         'title': 'Add OAuth callback',
         'diff': '''
@@ -1784,6 +1807,8 @@ def oauth_callback_safe(code: str, redirect_url: str):
 }
 
 
+# Copies one record and sets id to the dict key. The lessons pass that
+# id into the review return and the metric tables. A missing key raises.
 def load_pr(pr_id: str) -> dict:
     """Load a single PR by ID."""
     if pr_id not in SAMPLE_PRS:
@@ -1794,6 +1819,9 @@ def load_pr(pr_id: str) -> dict:
     return pr
 
 
+# Every record, in dict order, each already passed through load_pr.
+# Lesson 01, 02, and 03 all score this full list. The order is the order
+# analyze_findings zips against detailed_results.
 def load_all_prs() -> list:
     """Load all sample PRs."""
     return [load_pr(pr_id) for pr_id in SAMPLE_PRS.keys()]

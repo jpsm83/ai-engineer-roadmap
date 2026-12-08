@@ -10,6 +10,10 @@ from src.utils.matching import issues_match, find_best_match
 _console = Console()
 
 
+# What the lesson scripts call instead of IPython display. A Styler has
+# .data, the underlying frame. Other objects are used as the frame.
+# Long issue text folds. A check or a cross is colored. The finetuning
+# lesson's to_string() path is the reason this helper exists.
 def print_table(table):
     """Print a DataFrame or Styler as a wrapped console table.
 
@@ -39,6 +43,10 @@ def print_table(table):
     _console.print(grid)
 
 
+# Lesson 01's side-by-side for one PR. One row per expected issue.
+# A check means any found sentence matches that expected issue.
+# The return is a Styler, which is why print_table looks for .data.
+# The CSS colors are for a notebook. The script path uses print_table.
 def create_comparison_table(diff_only_review: dict, context_aware_review: dict, expected_issues: list) -> pd.DataFrame:
     """
     Create a side-by-side comparison table showing which issues were found.
@@ -84,6 +92,9 @@ def create_comparison_table(diff_only_review: dict, context_aware_review: dict, 
     return styled
 
 
+# One expected issue, the single best found sentence at threshold 0.3,
+# and that found index is consumed so it cannot match a second row.
+# An unmatched row has an empty "Reported Matching Issue". Also a Styler.
 def create_detailed_matching_table(review_results: dict, expected_issues: list) -> pd.DataFrame:
     """
     Create a detailed table showing which expected issues were found.
@@ -142,6 +153,8 @@ def create_detailed_matching_table(review_results: dict, expected_issues: list) 
     return styled
 
 
+# Numbered "[SEVERITY] issue" lines, or "No issues found".
+# The lesson scripts build their own joined text and do not call this.
 def format_findings(findings: list) -> str:
     """Format findings as a readable string."""
     if not findings:
@@ -156,6 +169,10 @@ def format_findings(findings: list) -> str:
     return "\n".join(output)
 
 
+# Lesson 02's three metric rows. Argument order is no context, selective,
+# full. The printed frame is no context, full, then selective.
+# It calls IPython display, then prints selective minus full for F1 and
+# recall. The dicts are the ones calculate_metrics_from_results returns.
 def display_metrics_table(no_context_metrics: dict, selective_metrics: dict, full_context_metrics: dict):
     """
     Display a comparison table of metrics for three approaches.
@@ -207,6 +224,9 @@ def display_metrics_table(no_context_metrics: dict, selective_metrics: dict, ful
         print("\n≈ Both approaches perform similarly")
 
 
+# Lesson 01's two-row frame. Percents are already formatted strings.
+# results is the dict evaluate_reviewers returned, with diff_only and
+# context_aware metric sub-dicts.
 def build_metrics_dataframe(results: dict) -> pd.DataFrame:
     """
     Build a Diff-Only vs Context-Aware precision/recall/F1 comparison table.
@@ -234,6 +254,8 @@ def build_metrics_dataframe(results: dict) -> pd.DataFrame:
     ])
 
 
+# Context-aware minus diff-only, for precision, recall, and F1.
+# Lesson 01 prints this under the metrics table.
 def print_metrics_summary(results: dict):
     """Print the precision/recall/F1 improvement of context-aware over diff-only."""
     precision_improvement = results['context_aware']['precision'] - results['diff_only']['precision']

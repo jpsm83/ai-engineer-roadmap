@@ -4,6 +4,9 @@ Plotting utilities for visualizing evaluation results.
 import plotly.graph_objects as go
 
 
+# Lesson 01's grouped bars. Returns the figure. The lesson calls fig.show().
+# Two traces, Diff-Only and Context-Aware, over precision, recall, and F1.
+# The y axis runs from 0 to 1.
 def create_metrics_chart(results: dict) -> go.Figure:
     """
     Create a grouped bar chart comparing metrics between approaches.
@@ -62,6 +65,9 @@ def create_metrics_chart(results: dict) -> go.Figure:
     return fig
 
 
+# Lesson 02's grouped bars for the three context sizes. show() is called
+# inside, so the lesson does not receive a figure. The three dicts are
+# the metric dicts from calculate_metrics_from_results.
 def plot_metrics_comparison(no_context_metrics: dict, selective_metrics: dict, full_context_metrics: dict):
     """
     Create and display a grouped bar chart comparing three approaches.
@@ -94,6 +100,11 @@ def plot_metrics_comparison(no_context_metrics: dict, selective_metrics: dict, f
     fig.show()
 
 
+# One point per label. x is the context size in KB (characters / 1000).
+# y is that label's F1. labels, context_sizes, and f1_scores have to use
+# the same keys. Selective and Full must be present: the efficiency lines
+# after show() divide those two. The lesson passes the pr_002 sizes, not
+# a sum across every PR.
 def plot_context_efficiency(context_sizes: dict, f1_scores: dict, labels: list):
     """
     Create and display a scatter plot showing context size vs quality trade-off.

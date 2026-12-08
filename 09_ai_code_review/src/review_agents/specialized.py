@@ -9,9 +9,15 @@ Key insight: Focused agents with domain expertise outperform general-purpose age
 import os
 from openai import OpenAI
 
+# Built at import time, same as reviewer.py. Lesson 03 loads the key
+# before it imports this module.
 client = OpenAI(api_key=os.getenv('OPENAI_API_KEY'))
 
 
+# Security specialist. Placeholders are title, task_section, diff, and
+# context_section. There is no instructions slot. The model is still
+# asked for ISSUE / SEVERITY lines, and only for vulnerabilities.
+# Lesson 03 prints the length of this string. It does not print the text.
 # Security-focused prompt
 SECURITY_AGENT_PROMPT = """You are a security expert specializing in application security vulnerabilities.
 
@@ -66,6 +72,9 @@ IMPORTANT:
 """
 
 
+# Pattern specialist. Same four placeholders as the security prompt.
+# The ask is different: flag a change that breaks a pattern the context
+# or the task already shows, not a new vulnerability class.
 # Pattern compliance focused prompt
 PATTERN_AGENT_PROMPT = """You are a code consistency expert specializing in codebase pattern enforcement.
 
@@ -113,6 +122,9 @@ IMPORTANT:
 """
 
 
+# Same pairing as reviewer.parse_findings: strip markdown, then match an
+# ISSUE line with the following SEVERITY line. This copy is the one both
+# specialists use. The general reviewer has its own.
 def parse_findings(content: str) -> list:
     """
     Parse the review output into structured findings.
@@ -152,6 +164,10 @@ def parse_findings(content: str) -> list:
     return findings
 
 
+# One chat completion with the security prompt. gpt-4o-mini, temperature 0,
+# max_tokens 800, same budget as review(). Empty context or task text
+# leaves that section blank. The return key is agent "security", not
+# approach. findings is the parsed list. review_ensemble calls this.
 def review_security(pr: dict, context: str = None, task_context: str = None) -> dict:
     """
     Security-focused review agent.
@@ -213,6 +229,8 @@ def review_security(pr: dict, context: str = None, task_context: str = None) -> 
         }
 
 
+# Same call shape as review_security, with the pattern prompt and a
+# different system message. The return key is agent "pattern".
 def review_pattern(pr: dict, context: str = None, task_context: str = None) -> dict:
     """
     Pattern compliance review agent.
@@ -274,6 +292,10 @@ def review_pattern(pr: dict, context: str = None, task_context: str = None) -> d
         }
 
 
+# Drops low severity, then treats two issues as the same when more than
+# half of their words longer than 3 characters overlap. The first one is
+# kept. This is word overlap, not an embedding. review_ensemble calls it
+# on the merged list.
 def deduplicate_findings(findings_list: list) -> list:
     """
     Merge and deduplicate findings from multiple agents using aggressive semantic matching.
@@ -326,6 +348,9 @@ def deduplicate_findings(findings_list: list) -> list:
     return unique_findings
 
 
+# True when this finding's words overlap an already kept finding by more
+# than threshold. Unlike deduplicate_findings, every word counts, and the
+# ratio is divided by this finding's word count only.
 def _already_covered(finding: dict, existing_findings: list, threshold: float = 0.5) -> bool:
     """Check whether a finding overlaps enough with an existing finding to count as a duplicate."""
     finding_words = set(finding['issue'].lower().split())
@@ -337,6 +362,12 @@ def _already_covered(finding: dict, existing_findings: list, threshold: float = 
     return False
 
 
+# What lesson 03 compares with the general reviewer. Both specialists see
+# the same context and task text. Findings whose word overlap exceeds 0.4
+# are kept once, preferring the longer text. Each specialist may then add
+# one extra high or medium finding that is not already covered.
+# deduplicate_findings runs last. The count fields record the size at
+# each stage. The lesson scores findings and does not print the counts.
 def review_ensemble(pr: dict, context: str = None, task_context: str = None) -> dict:
     """
     Ensemble review using multiple specialized agents with intelligent combination.

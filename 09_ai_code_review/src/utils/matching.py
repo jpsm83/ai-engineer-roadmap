@@ -5,9 +5,15 @@ Uses hybrid approach: keyword matching + embedding similarity for better accurac
 import os
 from openai import OpenAI
 
+# Built at import time, so the lesson has to load the key first.
+# These embeddings answer "do these two issue sentences mean the same
+# thing". They use text-embedding-3-small, not the large model the
+# code index uses.
 client = OpenAI(api_key=os.getenv('OPENAI_API_KEY'))
 
 
+# response.data[0].embedding is the vector. A failure returns None so the
+# caller can fall back to keyword overlap instead of raising.
 def get_embedding(text: str) -> list:
     """
     Get OpenAI embedding for text.
@@ -29,6 +35,8 @@ def get_embedding(text: str) -> list:
         return None
 
 
+# Dot product divided by the two lengths. None or a zero vector returns 0,
+# which the matchers treat as "not the same issue".
 def cosine_similarity(vec1: list, vec2: list) -> float:
     """
     Calculate cosine similarity between two vectors.
@@ -56,6 +64,8 @@ def cosine_similarity(vec1: list, vec2: list) -> float:
     return dot_product / (mag1 * mag2)
 
 
+# Words longer than 3 characters, lowercased. Hyphens and underscores
+# become spaces first, so "sql-injection" and "sql injection" share tokens.
 def extract_keywords(text: str) -> set:
     """
     Extract meaningful keywords from text for comparison.
@@ -74,6 +84,11 @@ def extract_keywords(text: str) -> set:
     return keywords
 
 
+# True when a found sentence counts as an expected one. Keyword overlap
+# is the size of the shared set divided by the expected set. A substring
+# hit raises that score to at least 0.7. If the score is still under
+# threshold, cosine similarity of the two embeddings at 0.45 also matches.
+# The comparison tables call this once per expected/found pair.
 def issues_match(expected_issue: str, found_issue: str, threshold: float = 0.3, use_embeddings: bool = True) -> bool:
     """
     Determine if a found issue matches an expected issue.
@@ -146,6 +161,10 @@ def issues_match(expected_issue: str, found_issue: str, threshold: float = 0.3, 
     return keyword_score >= threshold
 
 
+# Same three checks as issues_match, but across a list. The expected
+# embedding is computed once and reused. Returns (index, score) into
+# found_issues, or (None, 0) when nothing clears the threshold.
+# The caller decides whether that index can be used again.
 def find_best_match(expected_issue: str, found_issues: list, threshold: float = 0.3, use_embeddings: bool = True) -> tuple:
     """
     Find the best matching issue from a list of found issues.
@@ -213,6 +232,10 @@ def find_best_match(expected_issue: str, found_issues: list, threshold: float = 
     return None, 0
 
 
+# Indices into expected_issues that found some match. findings are dicts
+# with an issue key, the shape review() returns. This does not mark a
+# found issue as used, so two expected issues can match the same sentence.
+# Lesson 02 and lesson 03 treat the length of this list as true positives.
 def match_findings(findings: list, expected_issues: list, threshold: float = 0.3, use_embeddings: bool = True) -> list:
     """
     Match findings against expected issues and return matched indices.

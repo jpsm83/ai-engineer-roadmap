@@ -6,7 +6,15 @@ EXPANDED VERSION: Includes noise, unrelated modules, and deprecated code
 to demonstrate the power of selective context retrieval.
 """
 
+# Path to source text. chunk_repository parses each .py value.
+# Nothing in this dict is imported or run. The early files are the safe
+# patterns a review should retrieve. Entries marked NOISE are extra corpus,
+# so a full dump is larger than the top 15. RED HERRING files look related
+# and use the wrong pattern.
 TOY_REPOSITORY = {
+    # Authenticated user routes. delete, email, and password use
+    # Depends(get_current_user) plus an owner check. pr_001's hand-written
+    # context is this same pattern.
     'app/api/users.py': '''
 from fastapi import FastAPI, HTTPException, Depends
 from app.auth import get_current_user
@@ -62,6 +70,7 @@ def change_password(user_id: int, new_password: str, current_user: User = Depend
     return {"status": "password_changed"}
 ''',
 
+    # Product search. The query uses placeholders rather than an f-string.
     'app/api/products.py': '''
 from fastapi import FastAPI
 from app import db
@@ -91,6 +100,8 @@ def get_product(product_id: int):
     return db.get_product(product_id)
 ''',
 
+    # Post routes. create_post escapes HTML and takes the current user.
+    # The tag lookup goes through db.query_posts, not a formatted SQL string.
     'app/api/posts.py': '''
 from fastapi import FastAPI, Depends, HTTPException
 from app.auth import get_current_user, limiter
@@ -130,6 +141,8 @@ def get_post(post_id: int):
     return db.get_post(post_id)
 ''',
 
+    # Login is rate limited and does not log the password. Redirects have
+    # to be in ALLOWED_REDIRECTS. Tokens come from the secrets module.
     'app/api/auth.py': '''
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -184,6 +197,8 @@ def oauth_callback(request: Request, code: str, redirect_url: str = "https://app
     return RedirectResponse(url=redirect_url)
 ''',
 
+    # File read wraps the open in error handling. Download checks that the
+    # resolved path still starts with the upload directory.
     'app/api/files.py': '''
 from fastapi import FastAPI, HTTPException
 from app import db
@@ -227,6 +242,8 @@ def download_file(filename: str):
         raise HTTPException(status_code=404, detail="File not found")
 ''',
 
+    # Inventory reserve. The SELECT uses FOR UPDATE inside a transaction
+    # so two decrements cannot pass the quantity check together.
     'app/api/inventory.py': '''
 from fastapi import FastAPI, HTTPException
 from app import db
@@ -256,6 +273,8 @@ def reserve_inventory(item_id: int, quantity: int):
         return {"status": "reserved", "remaining": item.quantity - quantity}
 ''',
 
+    # get_current_user, bcrypt password hashing, and the Limiter the login
+    # route imports. The Depends() calls in the route files point here.
     'app/auth.py': '''
 from fastapi import Depends, HTTPException, Security
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -287,6 +306,8 @@ def verify_password(password: str, password_hash: str) -> bool:
     return bcrypt.checkpw(password.encode(), password_hash.encode())
 ''',
 
+    # Pydantic models. Numeric fields use Field ranges. is_admin defaults
+    # to False on User and is not a client-supplied field in these models.
     'app/models.py': '''
 """Pydantic data models. All numeric fields use Field() range constraints."""
 from pydantic import BaseModel, Field, EmailStr
@@ -349,6 +370,7 @@ class InventoryItem(BaseModel):
     quantity: int = Field(..., ge=0)
 ''',
 
+    # Secrets loaded with os.getenv. There is no literal API key in this file.
     'app/config.py': '''
 """Application configuration. All secrets are loaded from environment variables."""
 import os
@@ -367,6 +389,7 @@ JWT_SECRET = os.getenv("JWT_SECRET_KEY")
 API_KEY = os.getenv("API_KEY")
 ''',
 
+    # CORS. allow_origins comes from an explicit list, not "*".
     'app/main.py': '''
 """Application entrypoint - CORS is always an explicit domain whitelist."""
 from fastapi import FastAPI
@@ -387,7 +410,10 @@ app.add_middleware(
 )
 ''',
 
-    # NOISE: Billing module (unrelated to security issues)
+    # NOISE: extra corpus. Billing is unrelated to the issues being scored,
+    # so a selective retrieval should rank it below the pattern files.
+    # Later NOISE entries are the same idea: more source for the index
+    # to skip.
     'app/api/billing.py': '''
 from fastapi import FastAPI, Depends
 from app.auth import get_current_user
@@ -1198,6 +1224,8 @@ def add_tag_to_post(post_id: int, tag_id: int, current_user: User = Depends(get_
 }
 
 
+# The dict above. Lessons call this rather than reading TOY_REPOSITORY,
+# then pass the result to chunk_repository.
 def get_toy_repository():
     """Get the toy repository as a dict of file paths to source code."""
     return TOY_REPOSITORY

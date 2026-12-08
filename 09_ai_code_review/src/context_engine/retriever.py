@@ -9,9 +9,16 @@ from chromadb.config import Settings
 from openai import OpenAI
 
 
+# In-memory search over the embedded chunks. Lessons construct this, call
+# create_index once, then retrieve or retrieve_for_pr per pull request.
 class ContextRetriever:
     """Retrieves relevant code context using vector similarity search."""
 
+    # chromadb.Client with is_persistent=False keeps the index in memory.
+    # It is gone when the process ends. collection stays None until
+    # create_index. The OpenAI client here is only for embedding queries,
+    # and it reads OPENAI_API_KEY. collection_name is the Chroma name
+    # create_index deletes and recreates.
     def __init__(self, collection_name: str = "code_chunks"):
         """Initialize retriever with in-memory Chroma database."""
         self.client = chromadb.Client(Settings(
@@ -22,6 +29,11 @@ class ContextRetriever:
         self.collection = None
         self.openai_client = OpenAI(api_key=os.getenv('OPENAI_API_KEY'))
 
+    # embedded_chunks is the list embed_chunks returned. Each item has
+    # embedding, text, and metadata. add() wants four parallel lists.
+    # ids are chunk_0, chunk_1, in enumerate order. documents are the
+    # text strings, not the Chunk objects. A previous collection with the
+    # same name is deleted first so a second call replaces the index.
     def create_index(self, embedded_chunks: List[dict]):
         """
         Create vector index from embedded chunks.
@@ -60,6 +72,14 @@ class ContextRetriever:
             metadatas=metadatas
         )
 
+    # Embeds the query with text-embedding-3-large. embed_chunks defaults
+    # to that same model, which is what the lessons use, so the query
+    # vector matches the index. Then Chroma returns the nearest rows.
+    # query() takes a list of embeddings and wraps each result list in
+    # one more list, so the hits for this single query are results['ids'][0].
+    # distance is set when Chroma returns distances. where=filter_dict is
+    # an optional metadata filter. The lessons pass None.
+    # Each returned dict has content, metadata, and distance.
     def retrieve(
         self,
         query: str,
@@ -105,6 +125,11 @@ class ContextRetriever:
 
         return retrieved
 
+    # What the review lessons pass as context. The query is the PR title
+    # plus the diff, the same string lesson 02 builds by hand.
+    # The stored text starts with "type: name" and a blank line. This
+    # drops that header and joins the code into one string. review()
+    # receives that string. It does not receive the distance.
     def retrieve_for_pr(
         self,
         pr: dict,

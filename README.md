@@ -311,7 +311,7 @@ Whiteboard "what happens between sending a prompt and receiving a token," includ
 
 ### 🎓 DeepLearning.AI — Stage 4: Embeddings, Vector Search & RAG (Weeks 5–8 · ~35 h)
 
-- [ ] 💳 `Retrieval Augmented Generation (RAG)` (DeepLearning.AI) — 26h3m — **the anchor**: architecture → chunking → retrieval → deployment → evaluation.
+- [x] 💳 `Retrieval Augmented Generation (RAG)` (DeepLearning.AI) — 26h3m — **the anchor**: architecture → chunking → retrieval → deployment → evaluation.
 - [ ] ✅ `Advanced Retrieval for AI with Chroma` (Chroma) — 1h2m — reranking, query improvement, spotting bad retrieval.
 - [ ] ✅ `Building and Evaluating Advanced RAG` (LlamaIndex / TruEra) — ~1h30m — retrieval + eval metrics.
 - [ ] ✅ `Preprocessing Unstructured Data for LLM Applications` (Unstructured) — 1h22m — PDF/PPTX/HTML extraction.

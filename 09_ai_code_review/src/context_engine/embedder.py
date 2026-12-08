@@ -8,6 +8,13 @@ from openai import OpenAI
 from .chunker import Chunk
 
 
+# Lessons pass the Chunk list from chunk_repository and take the dicts
+# straight to ContextRetriever.create_index.
+# OpenAI() reads OPENAI_API_KEY. Each text is "type: name" plus the source.
+# embeddings.create accepts a batch. response.data is in that same order,
+# and item.embedding is the vector. The returned dict keeps the Chunk,
+# the vector, that text, and metadata so the retriever can index without
+# calling the embeddings API again.
 def embed_chunks(chunks: List[Chunk], model: str = "text-embedding-3-large") -> List[dict]:
     """
     Create embeddings for code chunks.
