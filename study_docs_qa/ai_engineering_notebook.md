@@ -420,7 +420,7 @@ Retrieval · Search
 
 - BM25: term frequency × word rarity. Exact lexical match
 - Dense: embeddings match meaning
-- Hybrid: run both, merge ranks with RRF. With the usual rank constant 60 and rank starting at 1: score = Σ 1 / (60 + rank)
+- Hybrid: run both, merge ranks with RRF (Reciprocal Rank Fusion). With the usual rank constant 60 and rank starting at 1: score = Σ 1 / (60 + rank)
 
 ### 4.3 Explained Properly
 
@@ -447,8 +447,8 @@ flowchart TD
   top["Top 8 to LLM"]
   q --> bm
   q --> dn
-  bm --> rrf
-  dn --> rrf
+  bm --> rrf (Reciprocal Rank Fusion)
+  dn --> rrf (Reciprocal Rank Fusion)
   rrf --> rk
   rk --> top
 ```
@@ -457,7 +457,7 @@ flowchart TD
 
 1. The same query goes to both retrievers at the same time.
 2. Each returns its own top 100 list.
-3. RRF gives each document 1 ÷ (60 + rank) from each list, with rank starting at 1, and adds them, so documents liked by both float to the top.
+3. RRF (Reciprocal Rank Fusion) gives each document 1 ÷ (60 + rank) from each list, with rank starting at 1, and adds them, so documents liked by both float to the top.
 4. An optional reranker re-sorts the merged list and the best 8 go to the LLM.
 
 ### 4.5 When to Use Each
@@ -478,7 +478,7 @@ flowchart TD
 2. Add dense retrieval; compare on a golden set
 3. Fuse with RRF (no score normalisation needed)
 4. Add a reranker if precision is still low
-5. Tune weights only if RRF is not enough
+5. Tune weights only if RRF (Reciprocal Rank Fusion) is not enough
 
 AI Engineering Notebook | 13 / 179
 

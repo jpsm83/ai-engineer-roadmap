@@ -2,3 +2,7 @@ requests==2.34.2
 together==3.6.0
 openai==3.66.0
 httpx==0.29.0
+numpy==2.5.5
+weaviate-client==4.25.1
+tqdm==4.70.1
+joblib==1.6.0
