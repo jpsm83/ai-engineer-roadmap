@@ -7,8 +7,11 @@ from weaviate.util import generate_uuid5
 import tqdm
 from weaviate.classes.query import Filter
 
+# Study copy: importing flask_app stops here while model downloads are
+# disabled, before Weaviate or any model files are downloaded.
 import flask_app
 from utils import (
+    extract_ports,
     generate_with_single_input, 
     suppress_subprocess_output
 )
@@ -270,7 +273,9 @@ chunk_obj_sets[chunk_type][0:2]
 with suppress_subprocess_output():
     try:
         client = weaviate.connect_to_embedded(
-            persistence_data_path="/home/jovyan/data/collections/m3/ungraded_lab_2",
+            # The course lab uses /home/jovyan/data/collections/m3/ungraded_lab_2;
+            # this relative path keeps the data inside the local module folder.
+            persistence_data_path="./.collections/05_chunking",
             environment_variables={
                 "ENABLE_API_BASED_MODULES": "true", # Enable API based modules 
                 "ENABLE_MODULES": 'text2vec-transformers', # We will be using a transformer model 

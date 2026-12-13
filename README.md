@@ -302,7 +302,7 @@ Whiteboard "what happens between sending a prompt and receiving a token," includ
 - [ ] Chunking strategies: fixed-size, semantic, recursive, structure-aware
 - [ ] Retrieval strategies: dense vs. sparse vs. hybrid
 - [ ] Reranking and contextual compression
-- [ ] Query transformation (rewriting, HyDE, multi-query)
+- [ ] Query transformation (rewriting, HyDE (hypothetical document embeddings), multi-query)
 - [ ] Citations & grounding; refusing when retrieval is empty
 - [ ] RAG evaluation: retrieval metrics + answer groundedness/faithfulness
 - [ ] Document Q&A and knowledge-grounded chatbots
@@ -346,7 +346,7 @@ Whiteboard "what happens between sending a prompt and receiving a token," includ
 ### 🛠️ Portfolio Project 2B (optional, video-aligned): Semantic Search Tool — 🟡 MEDIUM
 - **Goal:** Search a large dataset (products, articles, job postings) by *meaning*, not keywords.
 - **Stack:** Embeddings + vector DB + a thin API/UI.
-- **Skills:** Embedding pipelines, ANN search, metadata filters, result ranking.
+- **Skills:** Embedding pipelines, ANN (approximate nearest neighbor)search, metadata filters, result ranking.
 - **Eval:** Recall@k / MRR against a labeled query set.
 
 ### 📌 Coverage & Notes
@@ -607,7 +607,7 @@ Deploy Portfolio Project 4 with CI eval gates, tracing, and a rollback plan.
 - [ ] Deep learning: neural networks, backpropagation, CNNs, RNNs, LSTMs, GANs
 - [ ] Reinforcement learning and RLHF/GRPO
 - [ ] Pretraining, full fine-tuning, LoRA/QLoRA
-- [ ] Classical NLP: Word2Vec, GloVe, FastText, spaCy NER pipelines
+- [ ] Classical NLP: Word2Vec, GloVe, FastText, spaCy NER (named entity recognition) pipelines
 - [ ] GPU internals, CUDA setup, local quantization (Llama.cpp/GGUF)
 - [ ] Research reasoning benchmarks (TruthfulQA, BBH, GSM8K)
 

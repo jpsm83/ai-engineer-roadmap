@@ -1,3 +1,13 @@
+# ---------------------------------------------------------------------------
+# Study copy: model and dataset downloads are disabled to keep this repository
+# light. To run this lab later, remove this SystemExit guard and uncomment the
+# model-loading block further down.
+# ---------------------------------------------------------------------------
+raise SystemExit(
+    "Downloads are disabled in this study copy. "
+    "See the comments in 03_retrival_metrics.py to enable them."
+)
+
 import pandas as pd
 from sentence_transformers import SentenceTransformer
 from sklearn.datasets import fetch_20newsgroups
@@ -23,15 +33,17 @@ print("\nCategories:", newsgroups_train.target_names)
 
 print(f"TEXT:\n\t{df['text'][0]}\nCATEGORY:\n\t{newsgroups_train.target_names[df['category'][0]]}")
 
+# Study copy: uncomment this model-loading block after removing the guard at
+# the top of the file.
 # On the DeepLearning.AI lab the model is loaded from the local MODELS directory
 # and the document embeddings are loaded from embeddings.joblib.
 # Locally, load the same model from Hugging Face and build the embeddings if the file is absent.
-model_name = "BAAI/bge-base-en-v1.5"
-local_model_path = os.environ.get("MODELS")
-if local_model_path:
-    model = SentenceTransformer(os.path.join(local_model_path, model_name))
-else:
-    model = SentenceTransformer(model_name)
+# model_name = "BAAI/bge-base-en-v1.5"
+# local_model_path = os.environ.get("MODELS")
+# if local_model_path:
+#     model = SentenceTransformer(os.path.join(local_model_path, model_name))
+# else:
+#     model = SentenceTransformer(model_name)
 
 embeddings_path = os.path.join(os.path.dirname(__file__), "embeddings.joblib")
 if os.path.exists(embeddings_path):

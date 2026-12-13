@@ -1,0 +1,262 @@
+[
+  {
+    "place": "Sedona",
+    "state": "Arizona",
+    "description": "A red-rock desert town with scenic trails, art galleries and spectacular sunset viewpoints.",
+    "best_season_to_visit": "Spring",
+    "attractions": "Cathedral Rock, Bell Rock, Devil's Bridge, Oak Creek Canyon",
+    "budget": "Moderate",
+    "user_ratings": 4.8,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Asheville",
+    "state": "North Carolina",
+    "description": "A mountain city known for craft breweries, live music and easy access to the Blue Ridge Parkway.",
+    "best_season_to_visit": "Fall",
+    "attractions": "Biltmore Estate, Blue Ridge Parkway, River Arts District",
+    "budget": "Moderate",
+    "user_ratings": 4.7,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "San Antonio",
+    "state": "Texas",
+    "description": "An affordable city break with history, river walks and excellent Mexican food.",
+    "best_season_to_visit": "Winter",
+    "attractions": "The Alamo, River Walk, San Antonio Missions, Pearl District",
+    "budget": "Low",
+    "user_ratings": 4.5,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Savannah",
+    "state": "Georgia",
+    "description": "A walkable historic city with oak-lined squares, antebellum architecture and a lively food scene.",
+    "best_season_to_visit": "Spring",
+    "attractions": "Forsyth Park, River Street, Bonaventure Cemetery, Wormsloe",
+    "budget": "Moderate",
+    "user_ratings": 4.6,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Moab",
+    "state": "Utah",
+    "description": "A gateway to dramatic red-rock landscapes, arches and some of the best hiking in the country.",
+    "best_season_to_visit": "Spring",
+    "attractions": "Arches National Park, Canyonlands, Dead Horse Point, Corona Arch",
+    "budget": "Moderate",
+    "user_ratings": 4.8,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Bar Harbor",
+    "state": "Maine",
+    "description": "A coastal New England town beside Acadia National Park, with lobster shacks and rocky shores.",
+    "best_season_to_visit": "Summer",
+    "attractions": "Acadia National Park, Cadillac Mountain, Jordan Pond, Bar Island",
+    "budget": "High",
+    "user_ratings": 4.8,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Key West",
+    "state": "Florida",
+    "description": "A tropical island escape with coral reefs, historic streets and year-round warm weather.",
+    "best_season_to_visit": "Winter",
+    "attractions": "Duval Street, Mallory Square, Dry Tortugas, Hemingway Home",
+    "budget": "High",
+    "user_ratings": 4.7,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Santa Fe",
+    "state": "New Mexico",
+    "description": "An artistic high-desert city with adobe architecture, galleries and distinctive Southwestern cuisine.",
+    "best_season_to_visit": "Fall",
+    "attractions": "Santa Fe Plaza, Canyon Road, Georgia O'Keeffe Museum, Meow Wolf",
+    "budget": "Moderate",
+    "user_ratings": 4.7,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Colorado Springs",
+    "state": "Colorado",
+    "description": "A base for mountain adventures with Garden of the Gods, Pikes Peak and plenty of outdoor activities.",
+    "best_season_to_visit": "Summer",
+    "attractions": "Garden of the Gods, Pikes Peak, Cave of the Winds, Cheyenne Mountain",
+    "budget": "Moderate",
+    "user_ratings": 4.6,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Burlington",
+    "state": "Vermont",
+    "description": "A small lakeside city with fall foliage, farmers markets and access to the Green Mountains.",
+    "best_season_to_visit": "Fall",
+    "attractions": "Church Street Marketplace, Lake Champlain, Shelburne Farms",
+    "budget": "Moderate",
+    "user_ratings": 4.5,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Lake Tahoe",
+    "state": "California",
+    "description": "A year-round alpine destination with skiing, crystal-clear water and lakeside hiking.",
+    "best_season_to_visit": "Winter",
+    "attractions": "Emerald Bay, Heavenly Ski Resort, Sand Harbor, Rubicon Trail",
+    "budget": "High",
+    "user_ratings": 4.8,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Charleston",
+    "state": "South Carolina",
+    "description": "A charming coastal city with preserved historic homes, gardens and Lowcountry cooking.",
+    "best_season_to_visit": "Spring",
+    "attractions": "Rainbow Row, Battery Promenade, Magnolia Plantation, City Market",
+    "budget": "Moderate",
+    "user_ratings": 4.7,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Tucson",
+    "state": "Arizona",
+    "description": "An affordable desert city with saguaro forests, astronomy and a rich Mexican-American heritage.",
+    "best_season_to_visit": "Winter",
+    "attractions": "Saguaro National Park, Mount Lemmon, Arizona-Sonora Desert Museum",
+    "budget": "Low",
+    "user_ratings": 4.4,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Joshua Tree",
+    "state": "California",
+    "description": "A budget-friendly desert escape with surreal rock formations, stargazing and quiet camping.",
+    "best_season_to_visit": "Winter",
+    "attractions": "Joshua Tree National Park, Keys View, Cholla Cactus Garden, Pioneertown",
+    "budget": "Low",
+    "user_ratings": 4.6,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "New Orleans",
+    "state": "Louisiana",
+    "description": "A vibrant city of jazz, Creole food and lively streets that is especially pleasant in winter.",
+    "best_season_to_visit": "Winter",
+    "attractions": "French Quarter, Garden District, Frenchmen Street, City Park",
+    "budget": "Moderate",
+    "user_ratings": 4.7,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Nashville",
+    "state": "Tennessee",
+    "description": "Music City, with honky-tonks, live shows, hot chicken and a growing food and art scene.",
+    "best_season_to_visit": "Spring",
+    "attractions": "Country Music Hall of Fame, Broadway, Centennial Park, The Gulch",
+    "budget": "Moderate",
+    "user_ratings": 4.5,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Jackson Hole",
+    "state": "Wyoming",
+    "description": "A premium mountain destination with iconic peaks, wildlife and world-class skiing.",
+    "best_season_to_visit": "Summer",
+    "attractions": "Grand Teton National Park, Snake River, Jackson Town Square",
+    "budget": "High",
+    "user_ratings": 4.9,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Newport",
+    "state": "Rhode Island",
+    "description": "A classic New England harbor town with mansions, sailing and scenic coastal walks.",
+    "best_season_to_visit": "Summer",
+    "attractions": "Cliff Walk, The Breakers, Bowen's Wharf, Ocean Drive",
+    "budget": "High",
+    "user_ratings": 4.6,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "St. Augustine",
+    "state": "Florida",
+    "description": "An inexpensive historic city with Spanish colonial architecture, beaches and mild winters.",
+    "best_season_to_visit": "Winter",
+    "attractions": "Castillo de San Marcos, St. George Street, Lightner Museum, Anastasia State Park",
+    "budget": "Low",
+    "user_ratings": 4.5,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Park City",
+    "state": "Utah",
+    "description": "A ski town with excellent snow, historic Main Street and plenty of winter activities.",
+    "best_season_to_visit": "Winter",
+    "attractions": "Park City Mountain, Deer Valley, Main Street, Utah Olympic Park",
+    "budget": "High",
+    "user_ratings": 4.8,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Traverse City",
+    "state": "Michigan",
+    "description": "A lakeside summer destination known for beaches, wineries and cherry orchards.",
+    "best_season_to_visit": "Summer",
+    "attractions": "Sleeping Bear Dunes, Old Mission Peninsula, Front Street, Grand Traverse Bay",
+    "budget": "Moderate",
+    "user_ratings": 4.6,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Hot Springs",
+    "state": "Arkansas",
+    "description": "A low-cost spa town with natural springs, forest trails and a compact historic downtown.",
+    "best_season_to_visit": "Spring",
+    "attractions": "Hot Springs National Park, Bathhouse Row, Garvan Woodland Gardens",
+    "budget": "Low",
+    "user_ratings": 4.3,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Mammoth Cave",
+    "state": "Kentucky",
+    "description": "An affordable outdoor destination centered on the world's longest known cave system.",
+    "best_season_to_visit": "Summer",
+    "attractions": "Mammoth Cave National Park, Green River, Historic Entrance",
+    "budget": "Low",
+    "user_ratings": 4.4,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Olympic National Park",
+    "state": "Washington",
+    "description": "A diverse park with rainforests, alpine peaks and wild Pacific coastline.",
+    "best_season_to_visit": "Summer",
+    "attractions": "Hoh Rain Forest, Hurricane Ridge, Rialto Beach, Sol Duc Falls",
+    "budget": "Moderate",
+    "user_ratings": 4.8,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Napa Valley",
+    "state": "California",
+    "description": "A premium wine-country escape with vineyard tours, fine dining and hot-air balloon rides.",
+    "best_season_to_visit": "Fall",
+    "attractions": "Napa Valley Wine Train, Castello di Amorosa, Oxbow Public Market",
+    "budget": "High",
+    "user_ratings": 4.7,
+    "last_updated": "2025-01-15T00:00:00Z"
+  },
+  {
+    "place": "Fort Lauderdale",
+    "state": "Florida",
+    "description": "A warm-weather beach city with canals, affordable waterfront dining and easy winter escapes.",
+    "best_season_to_visit": "Winter",
+    "attractions": "Fort Lauderdale Beach, Las Olas Boulevard, Riverwalk, Hugh Taylor Birch Park",
+    "budget": "Moderate",
+    "user_ratings": 4.5,
+    "last_updated": "2025-01-15T00:00:00Z"
+  }
+]

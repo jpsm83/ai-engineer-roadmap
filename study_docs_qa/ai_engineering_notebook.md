@@ -140,7 +140,7 @@ Top row runs offline (batch + incremental). Bottom row runs per request.
 
 1. Parse PDFs/HTML and keep metadata: source, date, ACL, section
 2. Chunk by structure with 10-15% overlap; store parent doc id
-3. Embed in batches; build sharded HNSW / IVF-PQ index
+3. Embed in batches; build sharded HNSW (Hierarchical Navigable Small World) / IVF-PQ index
 4. Query: rewrite, pre-filter by tenant/ACL, hybrid retrieve
 5. Cross-encoder rerank, pack context, generate with citations
 6. Updates: content hash + change queue; tombstone deleted docs
@@ -492,7 +492,7 @@ Query: “Fix error E1042 when payment fails”. BM25 finds the page containing 
 
 - Recall@100, nDCG@10, MRR
 - Hybrid often beats the best single method by several recall points (domain dependent)
-- BM25 is milliseconds on CPU; dense needs an ANN index
+- BM25 is milliseconds on CPU; dense needs an ANN (approximate nearest neighbor)index
 
 ### 4.9 Pitfalls & Fixes
 
@@ -1960,7 +1960,7 @@ Security · Privacy
 ### 18.2 Core Idea
 
 - Detect → replace with typed placeholders → send → restore if authorized
-- Layered detection: regex + checksum + NER
+- Layered detection: regex + checksum + NER (named entity recognition)
 - Redact logs and traces too
 
 ### 18.3 Explained Properly
@@ -2006,7 +2006,7 @@ flowchart TD
   n1["Email, phone, URL<br/>Method: Regex<br/>Note: High precision"]
   n2["Credit card<br/>Method: Regex + Luhn checksum<br/>Note: Cuts false positives"]
   n3["SSN / national IDs<br/>Method: Regex + context words<br/>Note: Locale specific"]
-  n4["Names, addresses, orgs<br/>Method: NER model (e.g. Presidio, spaCy)<br/>Note: Needs tuning, misses possible"]
+  n4["Names, addresses, orgs<br/>Method: NER (named entity recognition) model (e.g. Presidio, spaCy)<br/>Note: Needs tuning, misses possible"]
   n5["Secrets / API keys<br/>Method: Patterns + entropy<br/>Note: Also block in logs"]
   n1 ~~~ n2
   n2 ~~~ n3
@@ -2021,7 +2021,7 @@ AI Engineering Notebook | 55 / 179
 ### 18.6 Step by Step
 
 1. Define PII classes from policy and regulation
-2. Run a layered detector (regex, checksum, NER)
+2. Run a layered detector (regex, checksum, NER - named entity recognition)
 3. Replace with consistent typed placeholders ([PERSON_1]) so references still work
 4. Vault mapping in a secure store with TTL and access control
 5. Call the model with redacted text only

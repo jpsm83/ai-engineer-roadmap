@@ -274,7 +274,7 @@ flowchart TD
 | Database | Type | Key Features | Use Cases |
 | --- | --- | --- | --- |
 | pgvector | Postgres extension | Vectors beside the rows you already store | App data that already lives in Postgres |
-| Qdrant | Open source, also Qdrant Cloud | Filterable HNSW, quantization, payload filters | RAG and real-time filtered search |
+| Qdrant | Open source, also Qdrant Cloud | Filterable HNSW (Hierarchical Navigable Small World), quantization, payload filters | RAG and real-time filtered search |
 | Weaviate | Open source, also cloud | Vector plus keyword (hybrid) search | AI apps that want hybrid retrieval in one service |
 | Milvus | Open source | Large scale, several index types | Enterprise search |
 | Pinecone | Managed, serverless | Hosted index, no cluster to run | Teams that do not want to operate the database |
@@ -347,28 +347,28 @@ Indexing is the process of organizing and structuring embeddings in a vector dat
 
 - Indexing speeds up the nearest neighbor search (similarity search).
 - It reduces search time from O(N) to near real-time.
-- Different indexing algorithms exist (e.g., HNSW, IVF, PQ).
+- Different indexing algorithms exist (e.g., HNSW (Hierarchical Navigable Small World), IVF, PQ).
 - It balances search speed, memory usage, and accuracy.
 
 ### 8.3 Popular Indexing Methods
 
 | Indexing Method | Idea | Pros | Cons |
 | --- | --- | --- | --- |
-| HNSW | Graph-based index (Hierarchical Navigable Small World) | High accuracy, very fast search | Higher memory usage |
+| HNSW (Hierarchical Navigable Small World) | Graph-based index (Hierarchical Navigable Small World) | High accuracy, very fast search | Higher memory usage |
 | IVF | Divide vectors into multiple clusters (buckets) | Scalable, works well for large data | Slightly lower accuracy |
 | PQ | Compress vectors into smaller codes (quantization) | Low memory, faster search | Some loss in accuracy |
 | IVF-PQ | Combination of IVF + PQ | Scalable and memory efficient | More complex to tune |
 
-Production systems usually keep HNSW and then compress the vectors. Scalar quantization stores int8 instead of float32. Product quantization and binary quantization shrink the index further. Qdrant, Weaviate, and Milvus all do this. Recall drops a little. A second pass that rescores the top candidates with the full vector brings most of it back.
+Production systems usually keep HNSW (Hierarchical Navigable Small World) and then compress the vectors. Scalar quantization stores int8 instead of float32. Product quantization and binary quantization shrink the index further. Qdrant, Weaviate, and Milvus all do this. Recall drops a little. A second pass that rescores the top candidates with the full vector brings most of it back.
 
-Query-time HNSW effort is `hnsw_ef` in Qdrant and `ef_search` in FAISS. Higher values visit more of the graph: better recall, slower search. `M` is how many links each node keeps. Build-time effort in Qdrant is `ef_construct`.
+Query-time HNSW (Hierarchical Navigable Small World) effort is `hnsw_ef` in Qdrant and `ef_search` in FAISS. Higher values visit more of the graph: better recall, slower search. `M` is how many links each node keeps. Build-time effort in Qdrant is `ef_construct`.
 
 ### 8.4 How It Works?
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "nodeSpacing": 12, "rankSpacing": 18, "padding": 6}}}%%
 flowchart TD
-    vectors["Embeddings, the stored vectors<br/>0.21, 0.67, ..."] --> index["Build the index<br/>HNSW, IVF, or PQ"]
+    vectors["Embeddings, the stored vectors<br/>0.21, 0.67, ..."] --> index["Build the index<br/>HNSW (Hierarchical Navigable Small World), IVF, or PQ"]
     index --> search["Search with the query vector<br/>0.20, 0.65, ..."]
     search --> topk["Top-k similar results<br/>k = 5"]
 ```
@@ -377,12 +377,12 @@ flowchart TD
 
 - Store 1 million document embeddings in a vector DB.
 - Without index: search time ≈ O(N) → slow (e.g., few seconds).
-- With HNSW index: search time ≈ milliseconds with high accuracy.
+- With HNSW (Hierarchical Navigable Small World) index: search time ≈ milliseconds with high accuracy.
 
 ### 8.6 Key Takeaways
 
 - Indexing is essential for fast and scalable similarity search.
-- Common methods: HNSW, IVF, PQ, and IVF-PQ, plus quantization on top of HNSW.
+- Common methods: HNSW (Hierarchical Navigable Small World), IVF, PQ, and IVF-PQ, plus quantization on top of HNSW (Hierarchical Navigable Small World).
 - Choose the index based on data size, speed, memory, and accuracy needs. Tune `M` and `hnsw_ef` (Qdrant) or `ef_search` (FAISS) on your own queries.
 
 ---
@@ -398,7 +398,7 @@ A vector database is a specialized database to store, index and search high-dime
 - Data Ingestion: Collects and preprocesses data (text, image, audio, PDF, etc.).
 - Embedding Model: Converts input data into numerical vectors (e.g., BGE, CLIP, OpenAI).
 - Vector Storage: Stores vectors along with metadata (id, text, tags, source, etc.).
-- Indexing Engine: Builds a searchable index (e.g., HNSW, IVF, PQ) for fast search.
+- Indexing Engine: Builds a searchable index (e.g., HNSW (Hierarchical Navigable Small World), IVF, PQ) for fast search.
 - Query Engine: Converts user query to a vector and finds top-k similar results.
 
 ### 9.3 Architecture Diagram
@@ -411,7 +411,7 @@ flowchart TD
     subgraph db["Vector database"]
         direction TB
         storage["Vector storage"]
-        indexing["Indexing<br/>HNSW, IVF, or PQ"]
+        indexing["Indexing<br/>HNSW (Hierarchical Navigable Small World), IVF, or PQ"]
         metadata["Metadata<br/>id, tags, and more"]
     end
     db --> search
@@ -427,7 +427,7 @@ flowchart TD
 
 | Method | Idea | Advantages | Disadvantages |
 | --- | --- | --- | --- |
-| HNSW | Graph-based index (Hierarchical Navigable Small World) | Very fast search, high accuracy. | Higher memory usage |
+| HNSW (Hierarchical Navigable Small World) | Graph-based index (Hierarchical Navigable Small World) | Very fast search, high accuracy. | Higher memory usage |
 | IVF | Divide vectors into multiple clusters (buckets) | Scalable, works well for large data | Slightly lower accuracy |
 | PQ | Compress vectors into smaller codes (quantization) | Low memory, faster search | Some loss in accuracy |
 | IVF-PQ | Combination of IVF + PQ | Scalable and memory efficient | More complex to tune |
@@ -443,7 +443,7 @@ flowchart TD
 ### 9.6 Key Takeaways
 
 - Vector database combines vector storage, indexing and similarity search.
-- Common indexing methods: HNSW, IVF, PQ, and IVF-PQ.
+- Common indexing methods: HNSW (Hierarchical Navigable Small World), IVF, PQ, and IVF-PQ.
 - Similarity is typically measured using cosine similarity, dot product or Euclidean distance. On normalized text embeddings, cosine and dot product produce the same ranking.
 
 ---
@@ -472,7 +472,7 @@ Other current hosted families are Cohere, Voyage, and Jina. Pick one family and 
 
 ### 10.3 Approximate nearest neighbor
 
-Exact search compares the query with every vector. That is correct and too slow once the collection is large. ANN (HNSW, IVF, and their quantized forms) checks a small part of the index and returns almost the same neighbors. You trade a little recall for a large drop in latency. Section 8 is the index catalog. Section 11 is how the distance itself is scored.
+Exact search compares the query with every vector. That is correct and too slow once the collection is large. ANN (approximate nearest neighbor)(HNSW (Hierarchical Navigable Small World), IVF, and their quantized forms) checks a small part of the index and returns almost the same neighbors. You trade a little recall for a large drop in latency. Section 8 is the index catalog. Section 11 is how the distance itself is scored.
 
 ---
 
@@ -512,7 +512,7 @@ flowchart TD
 
 - k-NN Search: Find top-k most similar vectors (exact or approximate).
 - Exact Search: Compares with all vectors (high accuracy, slower).
-- Approximate Search (ANN): Uses indexing (e.g., HNSW, IVF) for faster search with slight loss in accuracy.
+- Approximate Search (ANN - approximate nearest neighbor): Uses indexing (e.g., HNSW (Hierarchical Navigable Small World), IVF) for faster search with slight loss in accuracy.
 
 ### 11.6 Applications
 
@@ -526,7 +526,7 @@ flowchart TD
 
 - Similarity search finds the nearest vectors using similarity or distance metrics.
 - Cosine similarity is the most widely used metric for embeddings.
-- Approximate search (ANN) makes it scalable for large datasets.
+- Approximate search (ANN - approximate nearest neighbor) makes it scalable for large datasets.
 - It powers many real-world AI applications like RAG, search and recommendations.
 
 ---
@@ -602,7 +602,7 @@ Filtering and querying allow us to search for similar vectors with additional co
 
 ### 13.3 Query with Filters – Qdrant
 
-Create a payload index on every field you filter before the collection is large. Then pass the filter into the same query that runs HNSW. That is filterable search: the index walks only points that match, and you still get `k` hits when enough points match. Filtering after the search can return fewer than `k`, because some of the nearest neighbors get thrown away.
+Create a payload index on every field you filter before the collection is large. Then pass the filter into the same query that runs HNSW (Hierarchical Navigable Small World). That is filterable search: the index walks only points that match, and you still get `k` hits when enough points match. Filtering after the search can return fewer than `k`, because some of the nearest neighbors get thrown away.
 
 ```python
 from qdrant_client import QdrantClient, models
@@ -784,7 +784,7 @@ Qdrant is an open-source, high-performance vector database used to store, search
 | Collection | A logical group of vectors with same configuration (e.g., dimension, distance metric). |
 | Vector Storage | Stores vector embeddings (e.g., [0.21, 0.67, ...]) efficiently. |
 | Metadata | Additional information stored with vectors (e.g., title, category). |
-| Index | Builds a searchable structure (e.g., HNSW) for fast similarity search. |
+| Index | Builds a searchable structure (e.g., HNSW (Hierarchical Navigable Small World)) for fast similarity search. |
 | API / Service | REST/gRPC interface to perform CRUD, search and management. |
 | Storage Layer | Persists vectors, metadata and index data on disk. |
 
@@ -805,7 +805,7 @@ flowchart TD
         direction TB
         cm["Collection manager"]
         vs["Vector storage"]
-        ix["Index<br/>HNSW"]
+        ix["Index<br/>HNSW (Hierarchical Navigable Small World)"]
         ms["Metadata store"]
         cm --- vs
         vs --- ix
@@ -820,13 +820,13 @@ flowchart TD
 %%{init: {"flowchart": {"htmlLabels": true, "nodeSpacing": 12, "rankSpacing": 18, "padding": 6}}}%%
 flowchart TD
     query["Query<br/>text or image"] --> embed["Convert to an embedding<br/>0.21, 0.67, ..."]
-    embed --> search["Search in Qdrant<br/>HNSW index"]
+    embed --> search["Search in Qdrant<br/>HNSW (Hierarchical Navigable Small World) index"]
     search --> topk["Top-k results<br/>vectors plus metadata"]
 ```
 
 ### 16.6 Key Features
 
-- ✓ High-speed vector search using HNSW index.
+- ✓ High-speed vector search using HNSW (Hierarchical Navigable Small World) index.
 - ✓ Supports metadata filtering (e.g., category, date, tags).
 - ✓ Scalable and production-ready (single or distributed setup).
 - ✓ Simple APIs (REST / gRPC) for integration.
@@ -835,7 +835,7 @@ flowchart TD
 ### 16.7 Key Takeaways
 
 - Qdrant stores vectors and metadata in collections.
-- Uses HNSW for fast and scalable similarity search.
+- Uses HNSW (Hierarchical Navigable Small World) for fast and scalable similarity search.
 - Provides easy APIs, filtering and production-grade performance.
 - A popular choice for building RAG and real-world AI systems.
 
@@ -938,7 +938,7 @@ To use Embeddings and Vector DB in real applications, we must ensure good perfor
 
 | Area | Optimization Techniques |
 | --- | --- |
-| Indexing | HNSW with `M` and query-time `hnsw_ef`. Quantize (int8 or binary) when memory is the limit, then rescore the top hits. |
+| Indexing | HNSW (Hierarchical Navigable Small World) with `M` and query-time `hnsw_ef`. Quantize (int8 or binary) when memory is the limit, then rescore the top hits. |
 | Embedding Model | A smaller current model (for example `bge-small-en-v1.5`) when latency and cost matter more than the last point of recall. |
 | Batch Processing | Embed documents in batches. Encode queries one at a time on the request path. |
 | Caching | Cache repeated query vectors and repeated search results. |
@@ -973,7 +973,7 @@ docker run -d --name qdrant \
 
 ### 18.6 Production Best Practices
 
-- ✓ Use HNSW and tune `M` and `hnsw_ef`. Add quantization when the index no longer fits in memory.
+- ✓ Use HNSW (Hierarchical Navigable Small World) and tune `M` and `hnsw_ef`. Add quantization when the index no longer fits in memory.
 - ✓ Monitor latency, throughput and resource usage.
 - ✓ Enable backups and data persistence.
 - ✓ Use authentication and access control for security.
@@ -1015,7 +1015,7 @@ To run a vector database like Qdrant in production, we must ensure security, pro
 
 | Best Practice | Description |
 | --- | --- |
-| Choose Right Index | HNSW is the default. Tune `M` and `hnsw_ef`. Quantize when memory is tight. |
+| Choose Right Index | HNSW (Hierarchical Navigable Small World) is the default. Tune `M` and `hnsw_ef`. Quantize when memory is tight. |
 | Optimize Vector Size | Keep the model dimension (`384`, `1024`, `1536`, `3072`) or a size the model documents for truncation. |
 | Use Metadata Wisely | Payload-index the fields you filter (category, date, source) before the data is large. |
 | Batch Ingestion | Insert vectors in batches for higher throughput. |
@@ -1055,8 +1055,8 @@ flowchart TD
 ### 20.1 Key Takeaways
 
 - Embeddings convert data into numeric vectors. Search quality depends on using one current model the same way for passages and queries.
-- Vector databases store those vectors with metadata and run approximate nearest-neighbor search (HNSW, often quantized).
-- Qdrant is a production open-source option: collections, payload filters, HNSW, quantization, and `query_points`.
+- Vector databases store those vectors with metadata and run approximate nearest-neighbor search (HNSW (Hierarchical Navigable Small World), often quantized).
+- Qdrant is a production open-source option: collections, payload filters, HNSW (Hierarchical Navigable Small World), quantization, and `query_points`.
 - RAG is chunk → embed → hybrid retrieve → rerank → answer from the retrieved text. The LLM cannot repair a missed chunk.
 
 ### 20.2 Interview Questions and Answers
@@ -1065,14 +1065,14 @@ flowchart TD
 | --- | --- |
 | 1. What is an Embedding? | A numeric vector of data (text, image, audio) that captures meaning, produced by a model trained for that job. |
 | 2. What is a Vector Database? | A store that indexes vectors and returns the nearest ones, with metadata filters. |
-| 3. Why use Qdrant? | Open source, filterable HNSW, quantization, payload indexes, and a managed cloud when you do not want to run it. |
-| 4. What is HNSW? | Hierarchical Navigable Small World, a graph index for fast approximate nearest neighbor. `M` sets the links. `hnsw_ef` sets query-time effort. |
+| 3. Why use Qdrant? | Open source, filterable HNSW (Hierarchical Navigable Small World), quantization, payload indexes, and a managed cloud when you do not want to run it. |
+| 4. What is HNSW (Hierarchical Navigable Small World)? | Hierarchical Navigable Small World, a graph index for fast approximate nearest neighbor. `M` sets the links. `hnsw_ef` sets query-time effort. |
 | 5. What is a Collection in Qdrant? | A group of vectors that share a dimension and a distance. |
 | 6. Which distance metrics does Qdrant support? | Cosine, Dot, Euclid, and Manhattan. Normalized text embeddings are usually cosine or dot. |
 | 7. How does filtering work in Qdrant? | A payload index plus `query_filter` on `query_points`, applied while the graph is searched. Filtering only after top-k can return fewer than k. |
 | 8. How can Qdrant be deployed? | Docker (REST `6333`, gRPC `6334`), Kubernetes, or Qdrant Cloud. Put an API key in front of it. |
 | 9. What are common use cases? | Semantic search, RAG, recommendations, deduplication, and multimodal search. |
-| 10. How do you keep retrieval fast and accurate? | Right model and dimension, HNSW plus quantization, `hnsw_ef` tuned on real queries, payload indexes, then replicas or shards. |
+| 10. How do you keep retrieval fast and accurate? | Right model and dimension, HNSW (Hierarchical Navigable Small World) plus quantization, `hnsw_ef` tuned on real queries, payload indexes, then replicas or shards. |
 | 11. Why not embed with raw BERT, or lowercase the text first? | BERT is not a sentence embedding. Modern embedding models tokenize raw text. Lowercasing and stripping characters throws away signal they were trained on. |
 | 12. What sits between search and the LLM in RAG? | Chunking, the same embedding model on the query (with its query prefix), hybrid dense plus keyword retrieval, then a cross-encoder reranker. |
 

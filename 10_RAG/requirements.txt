@@ -1,8 +1,12 @@
 requests==2.34.2
 together==3.6.0
 openai==3.66.0
-httpx==0.29.0
+httpx==0.28.1
 numpy==2.5.5
 weaviate-client==4.25.1
 tqdm==4.70.1
 joblib==1.6.0
+sentence-transformers==6.3.0
+pandas==3.1.2
+scikit-learn==1.10.0
+flask==3.1.3

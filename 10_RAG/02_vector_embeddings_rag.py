@@ -1,3 +1,13 @@
+# ---------------------------------------------------------------------------
+# Study copy: downloads are disabled to keep this repository light.
+# To run this lab later, remove this SystemExit guard and uncomment the
+# model-loading block further down.
+# ---------------------------------------------------------------------------
+raise SystemExit(
+    "Model loading is disabled in this study copy. "
+    "See the comments in 02_vector_embeddings_rag.py to enable it."
+)
+
 import numpy as np
 import os
 from sentence_transformers import SentenceTransformer
@@ -84,15 +94,17 @@ print(f"Cosine Similarities between v1 and array_v: {cosine_v1_array_v}")
 print(f"Euclidean Distance between v1 and v2: {euclidean_v1_v2}")
 print(f"Euclidean Distances between v1 and array_v: {euclidean_v1_array_v}")
 
+# Study copy: uncomment this model-loading block after removing the guard at
+# the top of the file.
 # Load the pre-trained sentence transformer model.
 # On the DeepLearning.AI lab this is loaded from the local MODELS directory.
 # Locally, load the same model from Hugging Face.
-model_name = "BAAI/bge-base-en-v1.5"
-local_model_path = os.environ.get("MODELS")
-if local_model_path:
-    model = SentenceTransformer(os.path.join(local_model_path, model_name))
-else:
-    model = SentenceTransformer(model_name)
+# model_name = "BAAI/bge-base-en-v1.5"
+# local_model_path = os.environ.get("MODELS")
+# if local_model_path:
+#     model = SentenceTransformer(os.path.join(local_model_path, model_name))
+# else:
+#     model = SentenceTransformer(model_name)
 
 # To get a string embedded, just pass it to the model.
 res = model.encode("RAG is awesome")

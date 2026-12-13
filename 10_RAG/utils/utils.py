@@ -1,6 +1,9 @@
 import requests
 import json
 import os
+import re
+import threading
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from typing import List, Dict
 from together import Together
 
@@ -77,6 +80,115 @@ def generate_with_single_input(prompt: str,
     except Exception as e:
         raise Exception(f"Failed to get correct output dict. Please try again. Error: {e}")
     return output_dict
+
+
+EMBEDDING_MODEL_NAME = os.environ.get(
+    "EMBEDDING_MODEL_NAME", "BAAI/bge-base-en-v1.5"
+)
+
+_embedding_model = None
+_embedding_model_lock = threading.Lock()
+
+
+def get_embedding_model():
+    """
+    Load (once) the sentence-transformers model used by the course labs.
+
+    Resolution order:
+    1. EMBEDDING_MODEL_PATH, if set.
+    2. <MODELS>/BAAI/bge-base-en-v1.5, if that local directory exists.
+    3. MODEL_M3 (or MODELS) as a Hugging Face cache folder.
+    4. The default Hugging Face cache.
+    """
+    global _embedding_model
+    with _embedding_model_lock:
+        if _embedding_model is not None:
+            return _embedding_model
+
+        from sentence_transformers import SentenceTransformer
+
+        model_path = os.environ.get("EMBEDDING_MODEL_PATH")
+        models_root = os.environ.get("MODELS")
+        cache_folder = os.environ.get("MODEL_M3") or models_root
+
+        if not model_path and models_root:
+            local_candidate = os.path.join(models_root, EMBEDDING_MODEL_NAME)
+            if os.path.isdir(local_candidate):
+                model_path = local_candidate
+
+        if model_path:
+            _embedding_model = SentenceTransformer(model_path)
+        elif cache_folder:
+            _embedding_model = SentenceTransformer(
+                EMBEDDING_MODEL_NAME, cache_folder=cache_folder
+            )
+        else:
+            _embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
+
+        return _embedding_model
+
+
+def generate_embedding(text: str):
+    """Embed a single string and return it as a plain list of floats."""
+    vector = get_embedding_model().encode(text, normalize_embeddings=True)
+    return vector.tolist()
+
+
+@contextmanager
+def suppress_subprocess_output():
+    """
+    Silence stdout and stderr, including output written directly to the file
+    descriptors by child processes (e.g. the embedded Weaviate server).
+    """
+    import sys
+
+    sys.stdout.flush()
+    sys.stderr.flush()
+    devnull_fd = os.open(os.devnull, os.O_WRONLY)
+    stdout_fd = os.dup(1)
+    stderr_fd = os.dup(2)
+    try:
+        os.dup2(devnull_fd, 1)
+        os.dup2(devnull_fd, 2)
+        with open(os.devnull, "w") as devnull_stream:
+            with redirect_stdout(devnull_stream), redirect_stderr(devnull_stream):
+                yield
+    finally:
+        os.dup2(stdout_fd, 1)
+        os.dup2(stderr_fd, 2)
+        os.close(stdout_fd)
+        os.close(stderr_fd)
+        os.close(devnull_fd)
+
+
+def print_object_properties(properties: Dict, max_chars: int = 300):
+    """Print a Weaviate object's properties, truncating long values."""
+    for key, value in properties.items():
+        text = str(value)
+        if max_chars and len(text) > max_chars:
+            text = text[:max_chars] + "..."
+        print(f"{key}: {text}")
+
+
+def extract_ports(error_message: str):
+    """
+    Best-effort extraction of the HTTP and gRPC ports from an embedded
+    Weaviate startup error. Returns (http_port, grpc_port); either may be None.
+    """
+    message = str(error_message)
+    port_matches = re.findall(r"\bport\b[^\d]{0,10}(\d{2,5})", message, re.IGNORECASE)
+    grpc_match = re.search(r"grpc[^\d]{0,20}(\d{2,5})", message, re.IGNORECASE)
+    http_match = re.search(r"(?:http|rest)[^\d]{0,20}(\d{2,5})", message, re.IGNORECASE)
+
+    http_port = int(http_match.group(1)) if http_match else None
+    grpc_port = int(grpc_match.group(1)) if grpc_match else None
+
+    if http_port is None and port_matches:
+        http_port = int(port_matches[0])
+    if grpc_port is None and len(port_matches) > 1:
+        grpc_port = int(port_matches[1])
+
+    return http_port, grpc_port
 
 
 def generate_with_multiple_input(messages: List[Dict],

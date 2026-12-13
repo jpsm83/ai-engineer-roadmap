@@ -9,6 +9,8 @@ from weaviate.util import generate_uuid5
 from pprint import pprint
 import os
 
+# Study copy: importing flask_app stops here while model downloads are
+# disabled, before Weaviate or any model files are downloaded.
 import flask_app
 from utils import (
     suppress_subprocess_output, 
