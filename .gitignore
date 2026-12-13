@@ -17,3 +17,12 @@ finetuning/lamini_docs_*_steps/
 # Environment variables / secrets (never commit real values)
 .env
 .env.*
+
+# Generated vector stores / indexes (rebuildable)
+/08_langchain_chat_with_your_data/docs/chroma/
+
+# Generated artifacts from 10_RAG labs
+/10_RAG/.collections/
+/10_RAG/.models/
+/10_RAG/models/
+/10_RAG/embeddings.joblib
