@@ -40,19 +40,22 @@ local models; they only need network access and a `TOGETHER_API_KEY`.
 To enable a lab later, uncomment the blocks marked “Study copy” and remove the
 `SystemExit` guard:
 
-- `02_vector_embeddings_rag.py` — uncomment the model-loading block.
+- `02_vector_embeddings_rag.py` — remove the guard at the top and uncomment the
+  model-loading block.
 - `03_retrival_metrics.py` — remove the guard at the top and uncomment the
   model-loading block.
-- `flask_app.py` — uncomment the model loads and the autostart block, and remove
-  the guard at the bottom. Labs 04 and 05 then work.
+- `flask_app.py` — uncomment the model loads and the autostart blocks, and
+  remove the guard at the bottom. Labs 04 and 05 then work.
 
 Models then cache in `~/.cache/huggingface/hub` (or under `HF_HOME`/`MODEL_M3`):
 
 - `BAAI/bge-base-en-v1.5` (~440 MB)
 - `BAAI/bge-reranker-base` (~1.1 GB)
 
-Set `TOGETHER_API_KEY` to call Together AI directly. If it is unset, `utils`
-falls back to the course proxy at `TOGETHER_BASE_URL`.
+Set `TOGETHER_API_KEY` to call Together AI with the official client. If the key
+is unset, `utils` POSTs to `TOGETHER_BASE_URL` joined with `v1/chat/completions`.
+That variable defaults to `https://api.together.xyz/`; the course lab sets it
+to its proxy.
 
 ## Support files
 
