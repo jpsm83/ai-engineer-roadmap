@@ -1,12 +1,14 @@
 # Retrieval Augmented Generation (RAG)
 
-Study copies of the DeepLearning.AI / Weaviate RAG course code examples:
+Study copies of the DeepLearning.AI *Retrieval Augmented Generation (RAG)* course code examples, including the Weaviate labs:
 
-1. `01_llm_calls_crafiting_simple_augmented_prompts.py` — LLM calls and simple augmented prompts
-2. `02_vector_embeddings_rag.py` — vector embeddings and similarity metrics
+1. `01_llm_calls_crafiting_simple_augmented_prompts.py` — LLM calls, message roles, and a simple augmented prompt
+2. `02_vector_embeddings_rag.py` — vector embeddings, cosine similarity, and Euclidean distance
 3. `03_retrival_metrics.py` — retrieval precision/recall on 20 Newsgroups
 4. `04_intro_weaviate_api.py` — Weaviate collections, filters, BM25, hybrid search and reranking
-5. `05_chunking.py` — chunking strategies evaluated with Weaviate
+5. `05_chunking.py` — fixed-size, overlap, paragraph, AsciiDoc, and mixed chunking, evaluated with Weaviate
+6. `06_exploring_llm_capabilities.py` — conversation context, `top_p`, `top_k`, temperature, repetition penalty, and an interactive chatbot
+7. `07_prompt_engineering.py` — text classification, task-specific sampling parameters, and Pydantic-schema JSON output
 
 ## Setup
 
@@ -31,8 +33,9 @@ This copy is kept as a code reference. Scripts 02-05 stop with an explanatory
 message before downloading anything: no Hugging Face models, no 20 Newsgroups
 dataset, and no embedded Weaviate binary.
 
-`01_llm_calls_crafiting_simple_augmented_prompts.py` does not need local models;
-it only needs network access and a `TOGETHER_API_KEY`.
+`01_llm_calls_crafiting_simple_augmented_prompts.py`,
+`06_exploring_llm_capabilities.py`, and `07_prompt_engineering.py` do not need
+local models; they only need network access and a `TOGETHER_API_KEY`.
 
 To enable a lab later, uncomment the blocks marked “Study copy” and remove the
 `SystemExit` guard:
@@ -65,15 +68,19 @@ These are the files the course lab environment provides alongside the notebooks:
   The binary is the serialized form loaded by the tutorial; `data.json` is the
   readable source. The course does not distribute its original dataset, so this
   is a representative sample with the same fields and value ranges.
-- `requirements.txt` — all dependencies needed by the five scripts.
+- `requirements.txt` — all dependencies needed by the bundled scripts.
 
 ## Running
 
-With downloads disabled, only lab 01 can run without fetching models:
+With downloads disabled, labs 01, 06, and 07 can run without fetching models:
 
 ```bash
 python 01_llm_calls_crafiting_simple_augmented_prompts.py
+python 06_exploring_llm_capabilities.py
+python 07_prompt_engineering.py
 ```
+
+Lab 06 ends with an interactive chatbot; type `STOP` to exit it.
 
 Scripts 02-05 exit before downloading anything. After enabling them as described
 above, run them from this directory so the relative data paths resolve:
@@ -92,6 +99,9 @@ Only environment-specific details were changed from the lab notebooks:
 
 - `05_chunking.py` uses `./.collections/05_chunking` instead of the platform's
   `/home/jovyan/...` path, and imports `extract_ports` from `utils`.
+- `06_exploring_llm_capabilities.py` uses the course's current
+  `Qwen/Qwen3.5-9B` model and keeps temperature values within the API limit
+  (the lab's older `3` values are capped at `2.0`).
 - Scripts 02/03 load the embedding model from Hugging Face when the lab's local
   `MODELS` directory is not present.
 - `flask_app.py` uses `sentence-transformers`' `CrossEncoder` in place of the

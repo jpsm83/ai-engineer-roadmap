@@ -1,6 +1,7 @@
 from utils.utils import (
     extract_ports,
     generate_embedding,
+    generate_params_dict,
     generate_with_multiple_input,
     generate_with_single_input,
     get_embedding_model,
@@ -14,6 +15,7 @@ from utils.utils import (
 __all__ = [
     "extract_ports",
     "generate_embedding",
+    "generate_params_dict",
     "generate_with_multiple_input",
     "generate_with_single_input",
     "get_embedding_model",
