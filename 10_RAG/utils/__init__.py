@@ -1,4 +1,7 @@
 from utils.utils import (
+    ChatBot,
+    ChatWidget,
+    call_llm_with_context,
     extract_ports,
     generate_embedding,
     generate_params_dict,
@@ -9,10 +12,14 @@ from utils.utils import (
     get_proxy_url,
     get_together_key,
     print_object_properties,
+    print_properties,
     suppress_subprocess_output,
 )
 
 __all__ = [
+    "ChatBot",
+    "ChatWidget",
+    "call_llm_with_context",
     "extract_ports",
     "generate_embedding",
     "generate_params_dict",
@@ -23,5 +30,6 @@ __all__ = [
     "get_proxy_url",
     "get_together_key",
     "print_object_properties",
+    "print_properties",
     "suppress_subprocess_output",
 ]

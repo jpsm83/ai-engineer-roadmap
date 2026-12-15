@@ -9,6 +9,7 @@ Study copies of the DeepLearning.AI *Retrieval Augmented Generation (RAG)* cours
 5. `05_chunking.py` — fixed-size, overlap, paragraph, AsciiDoc, and mixed chunking, evaluated with Weaviate
 6. `06_exploring_llm_capabilities.py` — conversation context, `top_p`, `top_k`, temperature, repetition penalty, and an interactive chatbot
 7. `07_prompt_engineering.py` — text classification, task-specific sampling parameters, and Pydantic-schema JSON output
+8. `08_developing_a_rag_based_chatbot.py` — graded assignment: FAQ vs product routing, task parameters, metadata filters, and a clothing-store chatbot
 
 ## Setup
 
@@ -31,7 +32,9 @@ pip install -r requirements.txt
 
 This copy is kept as a code reference. Scripts 02-05 stop with an explanatory
 message before downloading anything: no Hugging Face models, no 20 Newsgroups
-dataset, and no embedded Weaviate binary.
+dataset, and no embedded Weaviate binary. `08_developing_a_rag_based_chatbot.py`
+runs the LLM exercises first, then imports `flask_app` and stops the same way
+before starting Weaviate.
 
 `01_llm_calls_crafiting_simple_augmented_prompts.py`,
 `06_exploring_llm_capabilities.py`, and `07_prompt_engineering.py` do not need
@@ -45,7 +48,8 @@ To enable a lab later, uncomment the blocks marked “Study copy” and remove t
 - `03_retrival_metrics.py` — remove the guard at the top and uncomment the
   model-loading block.
 - `flask_app.py` — uncomment the model loads and the autostart blocks, and
-  remove the guard at the bottom. Labs 04 and 05 then work.
+  remove the guard at the bottom. Labs 04 and 05, and the product-search half
+  of lab 08, then work.
 
 Models then cache in `~/.cache/huggingface/hub` (or under `HF_HOME`/`MODEL_M3`):
 
@@ -66,11 +70,20 @@ These are the files the course lab environment provides alongside the notebooks:
   and starts the server on `127.0.0.1:5000`. In this study copy those steps are
   commented out, so importing it stops with an explanatory message.
 - `utils/` — helper functions (LLM calls, embeddings, printing, output
-  suppression), exported from `utils/__init__.py`.
+  suppression, and the module 4 `ChatBot` / `ChatWidget`), exported from
+  `utils/__init__.py`.
+- `weaviate_server.py` — starts the embedded Weaviate instance used by lab 08.
+  The course path `/home/jovyan/data/collections/collections_assignment_4/` is
+  `./.collections/08_chatbot`.
+- `unittests.py` — the assignment's public tests (`dlai_grader`).
 - `data.json` / `data.joblib` — travel dataset used by `04_intro_weaviate_api.py`.
   The binary is the serialized form loaded by the tutorial; `data.json` is the
   readable source. The course does not distribute its original dataset, so this
   is a representative sample with the same fields and value ranges.
+- `dataset/clothes_json.joblib` — product records loaded by lab 08 (44,424
+  items, including `price` and `product_id`). `dataset/clothes.csv` is the
+  source table (44,446 rows, no price). `dataset/faq.joblib` is the 25-entry
+  FAQ. Product images are not included.
 - `requirements.txt` — all dependencies needed by the bundled scripts.
 
 ## Running
@@ -84,6 +97,19 @@ python 07_prompt_engineering.py
 ```
 
 Lab 06 ends with an interactive chatbot; type `STOP` to exit it.
+
+Lab 08 calls Together for the routing and FAQ exercises, then stops when it
+imports `flask_app`. `generate_metadata_from_query` is still the assignment
+blank (`prompt`, `response`, and `content` are `None`), so a full run raises
+once that function's result is parsed. Fill it in before expecting product
+search to run. After enabling `flask_app`, the script builds the `products`
+collection from `dataset/clothes_json.joblib` the first time (one embedding
+per catalog item). In a terminal the chatbot at the end is `ChatBot`; type
+`end conversation` to leave it. In Jupyter it opens `ChatWidget`.
+
+```bash
+python 08_developing_a_rag_based_chatbot.py
+```
 
 Scripts 02-05 exit before downloading anything. After enabling them as described
 above, run them from this directory so the relative data paths resolve:
@@ -113,3 +139,9 @@ Only environment-specific details were changed from the lab notebooks:
 - `02`, `03`, and `flask_app.py` have their model-loading/download blocks
   commented out and guarded so the study copy cannot download large files by
   accident.
+- `08_developing_a_rag_based_chatbot.py` imports `flask_app` and
+  `weaviate_server` only when product retrieval starts, and imports
+  `ChatWidget`, `generate_with_single_input`, and `generate_params_dict` from
+  the local `utils` package. The chatbot model is `Qwen/Qwen3.5-9B`.
+- `weaviate_server.py` imports `suppress_subprocess_output` and `extract_ports`
+  from `utils`.
