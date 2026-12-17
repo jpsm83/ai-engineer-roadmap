@@ -11,8 +11,10 @@ from utils.utils import (
     get_proxy_headers,
     get_proxy_url,
     get_together_key,
+    make_url,
     print_object_properties,
     print_properties,
+    restart_kernel,
     suppress_subprocess_output,
 )
 
@@ -29,7 +31,9 @@ __all__ = [
     "get_proxy_headers",
     "get_proxy_url",
     "get_together_key",
+    "make_url",
     "print_object_properties",
     "print_properties",
+    "restart_kernel",
     "suppress_subprocess_output",
 ]

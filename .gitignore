@@ -21,8 +21,10 @@ finetuning/lamini_docs_*_steps/
 # Generated vector stores / indexes (rebuildable)
 /08_langchain_chat_with_your_data/docs/chroma/
 
-# Generated artifacts from 10_RAG labs
+# Generated artifacts from 10_RAG labs and assignments
 /10_RAG/.collections/
 /10_RAG/.models/
 /10_RAG/models/
 /10_RAG/embeddings.joblib
+/10_RAG/assignments/**/.collections/
+/10_RAG/assignments/**/.models/

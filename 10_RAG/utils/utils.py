@@ -28,6 +28,34 @@ def get_together_key():
     """
     return os.environ.get("TOGETHER_API_KEY", "")
 
+
+def make_url():
+    """
+    Print the URL of the Phoenix tracing UI.
+
+    The course lab prints its Coursera workspace URL when WORKSPACE_ID is set;
+    this study copy falls back to the local Phoenix UI.
+    """
+    lab_id = os.environ.get("WORKSPACE_ID")
+    if lab_id:
+        url = f"http://{lab_id}.labs.coursera.org"
+    else:
+        url = "http://localhost:6006/"
+    bold = "\033[1m"
+    reset = "\033[0m"
+    print(f"{bold}FOLLOW THIS URL TO OPEN THE UI: {url}{reset}")
+
+
+def restart_kernel():
+    """
+    Exit the current process so Jupyter can start a fresh kernel.
+
+    The tracing lab calls this between sections so Jupyter builds a new
+    TracerProvider. A Python script cannot restart itself, so
+    `09_tracing_rag_system.py` omits the call and registers the next tracer.
+    """
+    os._exit(0)
+
 def generate_params_dict(
     prompt: str,
     temperature: float = None,

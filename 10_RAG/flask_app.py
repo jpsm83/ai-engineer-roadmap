@@ -16,7 +16,8 @@ notebooks rely on when they do ``import flask_app``.
 
 Study copy: the model downloads and server autostart are commented out so that
 running the labs cannot accidentally fetch the large model files. See the
-commented blocks in this file to enable labs 04, 05, and the module 4 chatbot assignment.
+commented blocks in this file to enable labs 04, 05, the module 4 chatbot
+assignment, and section 4 of the tracing lab.
 """
 
 import json
@@ -86,8 +87,9 @@ def _payload():
 
 # ---------------------------------------------------------------------------
 # Study copy: model loading is disabled to keep this repository light.
-# To run labs 04, 05, and the module 4 chatbot assignment later, uncomment
-# the two lines below and remove the SystemExit guard at the bottom of this file.
+# To run labs 04, 05, the module 4 chatbot assignment, and section 4 of the
+# tracing lab later, uncomment the two lines below and remove the SystemExit
+# guard at the bottom of this file.
 # ---------------------------------------------------------------------------
 # Load once at import time, mirroring the course environment.
 # embedding_model = get_embedding_model()
@@ -236,8 +238,9 @@ def start_inference_server(timeout: float = 30.0):
 
 
 # Study copy: server autostart is disabled together with the model downloads.
-# To run labs 04, 05, and the module 4 chatbot assignment later, uncomment
-# the two blocks below and remove the SystemExit guard.
+# To run labs 04, 05, the module 4 chatbot assignment, and section 4 of the
+# tracing lab later, uncomment the two blocks below and remove the SystemExit
+# guard.
 # if __name__ != "__main__":
 #     start_inference_server()
 
@@ -247,5 +250,5 @@ def start_inference_server(timeout: float = 30.0):
 raise SystemExit(
     "flask_app.py is disabled in this study copy so that importing it does not "
     "download the BGE models. See the comments in this file to enable labs 04, "
-    "05, and the module 4 chatbot assignment."
+    "05, the module 4 chatbot assignment, and section 4 of the tracing lab."
 )

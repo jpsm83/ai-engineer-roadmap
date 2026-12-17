@@ -1,0 +1,2 @@
+**create a mirror of a code text tutorial on local"
+base on the tutorial at <tutorial url> i want you to update the files <files to update>. the code base must be exact as the tutorial once we are following it, just update what is necessary to run localy

@@ -4,7 +4,7 @@
 # https://learn.deeplearning.ai/courses/retrieval-augmented-generation/lesson/tthfip/tracing-a-rag-system
 #
 # The tutorial functions are unchanged. Imports use the helpers in this
-# folder (utils.py, flask_app.py, weaviate_server.py). See README.md.
+# folder (the utils package, flask_app.py, weaviate_server.py). See README.md.
 
 # ---------------------------------------------------------------------------
 # 1.1 Importing necessary libraries
@@ -313,7 +313,7 @@ response = rag_pipeline("What is purpose of using Jira")
 # starts embedded Weaviate (that step can download the Weaviate binary).
 # Remove this guard to run section 4.
 raise SystemExit(
-    "Section 4 imports flask_app and weaviate_server from this folder. "
+    "Section 4 imports flask_app and weaviate_server from 10_RAG. "
     "This study copy stops here so those imports cannot start the "
     "inference server or download the Weaviate binary. Remove this guard "
     "to continue with the Weaviate tracing section."
@@ -352,7 +352,8 @@ tracer = tracer_provider_phoenix.get_tracer(__name__)
 client = weaviate.connect_to_local(port=8079, grpc_port=50050)
 
 import joblib
-data = joblib.load("faq.joblib")
+# The lab loads "faq.joblib"; this repo stores it under dataset/.
+data = joblib.load("dataset/faq.joblib")
 
 # Let's recall the data structure
 data[0]

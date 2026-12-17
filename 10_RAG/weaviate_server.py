@@ -1,6 +1,8 @@
 import weaviate
 from utils import extract_ports, suppress_subprocess_output
 
+# Used by section 4 of the tracing lab. Assignment folders 04 and 05 have
+# their own local copies with their own data paths.
 # The course lab stores the embedded database at
 # /home/jovyan/data/collections/collections_assignment_4/.
 # This relative path keeps it inside the local module folder.

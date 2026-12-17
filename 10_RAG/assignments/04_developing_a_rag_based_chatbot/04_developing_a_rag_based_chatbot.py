@@ -316,18 +316,34 @@ def generate_metadata_from_query(query: str) -> str:
     """
     ### START CODE HERE ###
 
-    # Construct the prompt.
-    # Include the query, the desired JSON format, and the possible values (pass {values} where needed).
-    # Clearly instruct the LLM to include gender, masterCategory, articleType, baseColour, price, usage, and season as keys.
-    # Specify that the price key must be a JSON object with "min" and "max" values (0 if no lower bound, "inf" if no upper bound).
-    # If no price is set, default to min = None
-    prompt = None
+    prompt = f"""Given a user query, extract product metadata and output only JSON.
+Possible values by field:
+{values}
 
-    # Generate the response with generate_with_single_input using PROMPT, temperature=0 (low randomness), and max_tokens=1500
-    response = None
+Instructions:
+- Use exactly these keys: "gender", "masterCategory", "articleType", "baseColour", "price", "usage", "season".
+- Every value is a list of strings except "price".
+- "price" is a dictionary with "min" and "max". If no price is given, use {{"min": 0, "max": "inf"}}.
+- Use ["Any"] when a field is not constrained.
+- Return valid JSON only, with no extra text.
 
-    # Extract the content from the response
-    content = None
+Example:
+{{
+    "gender": ["Women"],
+    "masterCategory": ["Apparel"],
+    "articleType": ["Dresses"],
+    "baseColour": ["Blue"],
+    "price": {{"min": 0, "max": "inf"}},
+    "usage": ["Formal"],
+    "season": ["All seasons"]
+}}
+
+Query: {query}"""
+
+    response = generate_with_single_input(
+        prompt=prompt, temperature=0.0, max_tokens=1500
+    )
+    content = response.get("content")
 
     ### END CODE HERE ###
 
