@@ -1,11 +1,19 @@
+# Retrieval stack used by scripts 01-05
 chromadb==1.5.9
 sentence-transformers==6.3.0
 langchain-text-splitters==1.2.0
 pypdf==7.4.0
+
+# LLM calls: RAG answer (01), query expansion (03), adaptor labels (05)
 openai==3.66.0
 python-dotenv==1.2.4
+
+# Embedding projection, plotting, and utilities
 numpy==2.5.5
 tqdm==4.70.2
 umap-learn==0.6.0
 matplotlib==3.11.2
+PyQt6==6.12.1
+
+# Embedding adaptor training (05)
 torch==2.16.0

@@ -12,9 +12,11 @@ BASE_DIR = Path(__file__).resolve().parent
 
 embedding_function = SentenceTransformerEmbeddingFunction()
 
+# Rebuild the in-memory Chroma collection from the annual report PDF.
 chroma_collection = load_chroma(filename=BASE_DIR / 'microsoft_annual_report_2022.pdf', collection_name='microsoft_annual_report_2022', embedding_function=embedding_function)
 print(chroma_collection.count())
 
+# Fit one 2D UMAP projection over all stored chunk embeddings for the plots.
 embeddings = chroma_collection.get(include=['embeddings'])['embeddings']
 umap_transform = umap.UMAP(random_state=0, transform_seed=0).fit(embeddings)
 projected_dataset_embeddings = project_embeddings(embeddings, umap_transform)
@@ -23,6 +25,7 @@ import os
 import openai
 from openai import OpenAI
 
+# Load OPENAI_API_KEY from the repository-root .env into os.environ.
 from dotenv import load_dotenv, find_dotenv
 _ = load_dotenv(find_dotenv()) # read local .env file
 openai.api_key = os.environ['OPENAI_API_KEY']
@@ -31,6 +34,9 @@ openai_client = OpenAI()
 
 # Creating a dataset
 
+# Ask the LLM for 10-15 short annual-report analysis questions and split its
+# reply on newlines into a list of query strings. This seeds the training set
+# with varied queries without needing an outside question dataset.
 def generate_queries(model="gpt-3.5-turbo"):
     messages = [
         {
@@ -54,9 +60,14 @@ generated_queries = generate_queries()
 for query in generated_queries:
     print(query)
 
+# Retrieve the top 10 chunks for each generated query in one call.
+# results['documents'] and results['embeddings'] are each a list per query.
 results = chroma_collection.query(query_texts=generated_queries, n_results=10, include=['documents', 'embeddings'])
 retrieved_documents = results['documents']
 
+# Label one (query, retrieved chunk) pair. The prompt asks for only 'yes' or
+# 'no' (max_tokens=1); this returns +1 for "yes" and -1 otherwise, which is
+# the training target used later to train the adaptor matrix.
 def evaluate_results(query, statement, model="gpt-3.5-turbo"):
     messages = [
     {
@@ -81,9 +92,12 @@ def evaluate_results(query, statement, model="gpt-3.5-turbo"):
         return 1
     return -1
 
+# Vectors for each query and for each retrieved chunk per query.
 retrieved_embeddings = results['embeddings']
 query_embeddings = embedding_function(generated_queries)
 
+# Build three aligned lists: every (query vector, document vector, label)
+# triple for all generated queries and their top-10 retrieved chunks.
 adapter_query_embeddings = []
 adapter_doc_embeddings = []
 adapter_labels = []
@@ -96,29 +110,46 @@ for q, query in enumerate(tqdm(generated_queries)):
 
 print(len(adapter_labels))
 
+# Convert the lists to torch tensors. Labels get an extra dimension so each
+# sample label has shape (1,) and can be compared with the scalar similarity.
 adapter_query_embeddings = torch.Tensor(np.array(adapter_query_embeddings))
 adapter_doc_embeddings = torch.Tensor(np.array(adapter_doc_embeddings))
 adapter_labels = torch.Tensor(np.expand_dims(np.array(adapter_labels),1))
 
+# TensorDataset pairs the three tensors row-by-row; iterating yields
+# (query_embedding, document_embedding, label) samples.
 dataset = torch.utils.data.TensorDataset(adapter_query_embeddings, adapter_doc_embeddings, adapter_labels)
 
 # Setting up the model
 
+# adaptor_matrix is a learnable d x d matrix. It transforms a query embedding
+# before scoring: updated_query_embedding = adaptor_matrix @ query_embedding.
+# model returns the cosine similarity (a scalar) between that adapted query
+# and the document embedding.
 def model(query_embedding, document_embedding, adaptor_matrix):
     updated_query_embedding = torch.matmul(adaptor_matrix, query_embedding)
     return torch.cosine_similarity(updated_query_embedding, document_embedding, dim=0)
 
 
+# MSE loss compares that cosine similarity to the LLM label (+1 or -1):
+# the matrix is pushed to make relevant pairs more similar and non-relevant
+# pairs less similar.
 def mse_loss(query_embedding, document_embedding, adaptor_matrix, label):
     return torch.nn.MSELoss()(model(query_embedding, document_embedding, adaptor_matrix), label)
 
 # Initialize the adaptor matrix
+# Its size matches the embedding dimension (d x d). requires_grad=True tells
+# PyTorch to track gradients for this matrix during backpropagation.
 mat_size = len(adapter_query_embeddings[0])
 adapter_matrix = torch.randn(mat_size, mat_size, requires_grad=True)
 
 min_loss = float('inf')
 best_matrix = None
 
+# Train for 100 epochs with manual gradient descent (no optimizer object):
+# compute the loss, snapshot the matrix on the best loss seen so far, run
+# backward() to fill adapter_matrix.grad, then update in place with learning
+# rate 0.01 under no_grad and clear the gradient for the next sample.
 for epoch in tqdm(range(100)):
     for query_embedding, document_embedding, label in dataset:
         loss = mse_loss(query_embedding, document_embedding, adapter_matrix, label)
@@ -135,6 +166,9 @@ for epoch in tqdm(range(100)):
 
 print(f"Best loss: {min_loss.detach().numpy()}")
 
+# Multiply the best adaptor by an all-ones column vector; the resulting vector
+# reflects the row-wise effect of the learned matrix, plotted as a bar chart
+# to show which embedding dimensions the adaptor scales.
 test_vector = torch.ones((mat_size,1))
 scaled_vector = np.matmul(best_matrix, test_vector).numpy()
 
@@ -143,13 +177,20 @@ plt.bar(range(len(scaled_vector)), scaled_vector.flatten())
 plt.show()
 
 
+# Apply the learned matrix to every generated query embedding. The matrix is
+# multiplied by the transposed (n x d) array and transposed back to (n x d),
+# giving one adapted vector per query.
 query_embeddings = embedding_function(generated_queries)
 adapted_query_embeddings = np.matmul(best_matrix, np.array(query_embeddings).T).T
 
+# Project the original and adapted query vectors into the same UMAP plane as
+# the document cloud for a visual comparison.
 projected_query_embeddings = project_embeddings(query_embeddings, umap_transform)
 projected_adapted_query_embeddings = project_embeddings(adapted_query_embeddings, umap_transform)
 
 # Plot the projected query and retrieved documents in the embedding space
+# Gray dots are stored chunks, red X are original query vectors, and green X
+# are the same queries after the adaptor matrix moved them in embedding space.
 plt.figure()
 plt.scatter(projected_dataset_embeddings[:, 0], projected_dataset_embeddings[:, 1], s=10, color='gray')
 plt.scatter(projected_query_embeddings[:, 0], projected_query_embeddings[:, 1], s=150, marker='X', color='r', label="original")

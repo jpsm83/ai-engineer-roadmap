@@ -1,0 +1,30 @@
+# RAG stack used by scripts 01-04
+llama-index==0.14.26
+llama-index-llms-openai==0.9.1
+llama-index-embeddings-huggingface==0.9.0
+sentence-transformers==6.3.0
+pypdf==7.4.0
+nest-asyncio==1.6.0
+
+# Embedding / reranker model backend
+# For a CPU-only install on Linux:
+# pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0
+
+# LLM calls and environment variables
+openai==1.109.1
+python-dotenv==1.2.4
+
+# TruLens evaluation (RAG triad metrics + dashboard)
+trulens==2.17.2
+trulens-apps-llamaindex==2.17.2
+trulens-providers-openai==2.17.2
+trulens-dashboard==2.17.2
+
+# Notebook/display helpers and data handling
+numpy==2.5.5
+pandas==3.1.2
+matplotlib==3.11.2
+ipython==9.12.0
+pillow==13.0.0
+requests==2.34.2
