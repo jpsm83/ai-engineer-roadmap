@@ -32,6 +32,9 @@ from flask import Flask, jsonify, request
 
 from utils import generate_embedding, get_embedding_model
 
+# Model names and network settings are environment-overridable so a local
+# setup can point at cached weights or another port. These values are reported
+# by /meta and used by the startup helpers below.
 EMBEDDING_MODEL_NAME = os.environ.get(
     "EMBEDDING_MODEL_NAME", "BAAI/bge-base-en-v1.5"
 )
@@ -43,12 +46,19 @@ HOST = os.environ.get("FLASK_HOST", "127.0.0.1")
 PORT = int(os.environ.get("FLASK_PORT", "5000"))
 APP_ID = "rag-course-flask-app"
 
+# app is the Flask WSGI object whose routes handle Weaviate's HTTP calls.
+# Quieting werkzeug keeps request logs from flooding the notebook output.
 app = Flask(__name__)
 logging.getLogger("werkzeug").setLevel(logging.ERROR)
 
+# The reranker model is not thread-safe for concurrent requests, so routes
+# serialize calls to predict() with this lock.
 _reranker_lock = threading.Lock()
 
 
+# _load_reranker constructs the sentence-transformers CrossEncoder once.
+# It prefers an explicit model path, then a local directory under MODELS, then
+# a cache folder, and finally lets the library resolve/download the model name.
 def _load_reranker():
     """Load the cross-encoder, honouring a local model/cache path if present."""
     from sentence_transformers import CrossEncoder
@@ -71,6 +81,9 @@ def _load_reranker():
 
 
 def _as_float(score):
+    # CrossEncoder.predict can return a scalar per pair wrapped in an array or
+    # list; unwrap the first element and convert to a plain Python float so it
+    # can be JSON-serialized in a response.
     if isinstance(score, (list, tuple)):
         score = score[0]
     return float(score)
@@ -78,6 +91,8 @@ def _as_float(score):
 
 def _payload():
     """Read JSON even when the client (Weaviate) sends no Content-Type."""
+    # get_json parses the request body as JSON; if that fails because headers
+    # are missing, fall back to loading the raw request bytes directly.
     data = request.get_json(force=True, silent=True)
     if data is None:
         raw = request.get_data()
@@ -95,16 +110,22 @@ def _payload():
 # embedding_model = get_embedding_model()
 # reranker = _load_reranker()
 
+# The course version eager-loads the models above. Here both handles stay None,
+# and the /vectors and /rerank routes return 503 until loading is enabled.
 embedding_model = None
 reranker = None
 
 
+# Both GET routes are health checks Weaviate polls before sending inference
+# requests. A 204 with an empty body means the server is ready.
 @app.route("/.well-known/ready", methods=["GET"])
 @app.route("/.well-known/live", methods=["GET"])
 def readiness_check():
     return "", 204
 
 
+# GET /meta reports the configured model names and service type; the startup
+# helpers also use the "app" field to recognize their own server.
 @app.route("/meta", methods=["GET"])
 def meta():
     return jsonify(
@@ -117,6 +138,10 @@ def meta():
     )
 
 
+# POST /vectors is the text2vec-transformers inference endpoint. It reads the
+# submitted text, encodes it into a normalized embedding, and returns the
+# vector along with its dimension under both "dim" and "dims" keys so different
+# Weaviate clients can read the response shape they expect.
 @app.route("/vectors", methods=["POST"])
 @app.route("/vectors/", methods=["POST"])
 def vectorize():
@@ -146,6 +171,9 @@ def vectorize():
         return jsonify({"error": str(exc)}), 500
 
 
+# POST /rerank scores candidate documents against a query with the reranker.
+# The newer payload shape sends "documents": score each query-document pair,
+# then return a list of {"document", "score"} entries in input order.
 @app.route("/rerank", methods=["POST"])
 def rerank():
     if reranker is None:
@@ -159,6 +187,9 @@ def rerank():
         documents = payload.get("documents")
 
         if documents is not None:
+            # CrossEncoder.predict takes [query, document] pairs and returns
+            # one relevance score per pair; run under the lock and normalize
+            # numpy/list results to plain floats before jsonify.
             pairs = [[query, document] for document in documents]
             with _reranker_lock:
                 raw_scores = reranker.predict(pairs)
@@ -176,6 +207,8 @@ def rerank():
             )
 
         # Single property/document score, used by older reranker versions.
+        # Here the payload carries one "property" string and the response
+        # returns a single numeric score instead of a list.
         prop = payload.get("property", "")
         with _reranker_lock:
             raw_score = reranker.predict([[query, prop]])
@@ -188,12 +221,16 @@ def rerank():
         return jsonify({"error": str(exc)}), 500
 
 
+# _port_is_open probes whether anything already accepts TCP connections on the
+# configured port; the timeout keeps the check responsive.
 def _port_is_open(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.settimeout(0.25)
         return sock.connect_ex((HOST, port)) == 0
 
 
+# _is_our_server asks GET /meta and checks the returned app id, distinguishing
+# a previous instance of this app from some unrelated service on the port.
 def _is_our_server(port: int) -> bool:
     try:
         response = requests.get(
@@ -207,10 +244,15 @@ def _is_our_server(port: int) -> bool:
         return False
 
 
+# _run is the target for the background thread: Flask serves requests forever
+# using the configured host and port without the debugger or reloader.
 def _run():
     app.run(host=HOST, port=PORT, debug=False, use_reloader=False, threaded=True)
 
 
+# start_inference_server returns immediately if our server is already up, raises
+# if another service occupies the port, otherwise starts a daemon thread and
+# polls readiness until the timeout expires.
 def start_inference_server(timeout: float = 30.0):
     """Start the server in a daemon thread if it is not already running."""
     if _is_our_server(PORT):
@@ -247,6 +289,8 @@ def start_inference_server(timeout: float = 30.0):
 # if __name__ == "__main__":
 #     _run()
 
+# Importing this file normally starts the server, but in this study copy the
+# guard aborts the import before any model download or server startup happens.
 raise SystemExit(
     "flask_app.py is disabled in this study copy so that importing it does not "
     "download the BGE models. See the comments in this file to enable labs 04, "

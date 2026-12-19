@@ -13,22 +13,33 @@ from typing import Dict, List, Union
 import requests
 from together import Together
 
+# EMBEDDING_MODEL_NAME identifies the sentence-transformers model used by the
+# local vectorizer. _embedding_model caches the loaded model across calls so
+# repeated embeddings do not reload weights.
 EMBEDDING_MODEL_NAME = os.environ.get("EMBEDDING_MODEL_NAME", "BAAI/bge-base-en-v1.5")
 _embedding_model = None
 
 
+# Together API and proxy settings read from the environment lazily, so callers
+# can configure them after importing this helper module.
 def get_proxy_url():
     return os.environ.get("TOGETHER_BASE_URL", "https://api.together.xyz/")
 
 
+# get_proxy_headers builds the Authorization header sent to the proxy endpoint.
 def get_proxy_headers():
     return {"Authorization": os.environ.get("TOGETHER_API_KEY", "")}
 
 
+# get_together_key is a tiny accessor for the Together API key environment var.
 def get_together_key():
     return os.environ.get("TOGETHER_API_KEY", "")
 
 
+# get_embedding_model loads the SentenceTransformer exactly once and stores it
+# in _embedding_model. It checks env vars for an explicit model path, a models
+# directory containing the model, or a cache folder before falling back to the
+# model name (which may trigger a download).
 def get_embedding_model():
     """Load the BGE inference model once, honouring local cache paths."""
     global _embedding_model
@@ -57,11 +68,17 @@ def get_embedding_model():
     return _embedding_model
 
 
+# generate_embedding encodes one string into a normalized vector and returns it
+# as a plain Python list of floats, which is the shape Weaviate and JSON expect.
 def generate_embedding(prompt: str):
     vector = get_embedding_model().encode(prompt, normalize_embeddings=True)
     return vector.tolist()
 
 
+# generate_with_single_input wraps a single user message into a chat completion
+# request. If no Together key is configured it posts to the proxy URL directly;
+# otherwise it uses the Together client. Both paths are normalized into the same
+# {"role": ..., "content": ...} dict, with total_tokens added when present.
 def generate_with_single_input(
     prompt: str,
     role: str = "user",
@@ -72,6 +89,7 @@ def generate_with_single_input(
     together_api_key=None,
     **kwargs,
 ):
+    # Build the request payload with the single prompt as the only message.
     payload = {
         "model": model,
         "messages": [{"role": role, "content": prompt}],
@@ -84,6 +102,8 @@ def generate_with_single_input(
         payload["temperature"] = temperature
 
     if (not together_api_key) and ("TOGETHER_API_KEY" not in os.environ):
+        # Proxy path: requests.post sends JSON and parses the response body
+        # manually; a non-OK status becomes an exception with the response text.
         url = os.path.join(get_proxy_url(), "v1/chat/completions")
         response = requests.post(
             url, json=payload, headers=get_proxy_headers(), verify=False
@@ -92,6 +112,8 @@ def generate_with_single_input(
             raise Exception(f"Error while calling LLM: {response.text}")
         json_dict = json.loads(response.text)
     else:
+        # Together SDK path: chat.completions.create returns a response object;
+        # model_dump() converts it into a plain dict matching the proxy shape.
         if together_api_key is None:
             together_api_key = os.environ["TOGETHER_API_KEY"]
         client = Together(api_key=together_api_key)
@@ -101,6 +123,8 @@ def generate_with_single_input(
             role_value, "name", role_value
         ).lower()
 
+    # Pull the last choice's message out of the response and return the compact
+    # role/content dict that callers like llm_call consume via ["content"].
     try:
         message = json_dict["choices"][-1]["message"]
         output_dict = {"role": message["role"], "content": message["content"]}
@@ -113,6 +137,9 @@ def generate_with_single_input(
         )
 
 
+# print_object_properties pretty-prints one properties dict or every dict in a
+# list. Keys are sorted and long fields (article_content, main_vector, chunk)
+# are cut to keep demo output readable.
 def print_object_properties(obj: Union[dict, list]) -> None:
     t = ""
     if isinstance(obj, dict):
@@ -134,10 +161,16 @@ def print_object_properties(obj: Union[dict, list]) -> None:
     print(t)
 
 
+# print_properties serializes a Weaviate object's .properties as sorted,
+# indented JSON for debug output.
 def print_properties(item):
     print(json.dumps(item.properties, indent=2, sort_keys=True, default=str))
 
 
+# suppress_subprocess_output is a context manager that redirects process-level
+# stdout/stderr to /dev/null while its body runs, silencing child processes
+# (like the embedded Weaviate server) that Flask/Python redirection alone would
+# not catch. It restores the original file descriptors in finally.
 @contextmanager
 def suppress_subprocess_output():
     """Silence stdout/stderr, including the embedded Weaviate child process."""
@@ -160,6 +193,10 @@ def suppress_subprocess_output():
         os.close(devnull_fd)
 
 
+# extract_ports inspects a Weaviate startup error and returns (http_port,
+# grpc_port), using labeled matches first and falling back to the first two
+# "port N" numbers. Unfound values are returned as None so callers can apply
+# their own defaults.
 def extract_ports(error_message: str):
     """Best-effort extraction of HTTP and gRPC ports from a Weaviate error."""
     message = str(error_message)
@@ -178,10 +215,16 @@ def extract_ports(error_message: str):
     return http_port, grpc_port
 
 
+# ipywidgets and IPython are imported here (after the helpers) because this UI
+# is only used in a notebook kernel, not by the grading tests.
 import ipywidgets as widgets
 from IPython.display import Markdown, display
 
 
+# display_widget builds an ipywidgets form that runs llm_call against all five
+# retrieval variants for one query. The button handler clears the output areas,
+# calls llm_call for each variant with the right retriever and rerank settings,
+# and displays the returned Markdown in the corresponding panel.
 def display_widget(
     llm_call_func,
     semantic_search_retrieve,
@@ -197,6 +240,9 @@ def display_widget(
             output.clear_output()
         status_output.clear_output()
         status_output.append_stdout("Generating...\n")
+        # Each tuple pairs an output pane with its llm_call arguments. The
+        # extra values select reranking for the fourth pane; the fifth sets
+        # use_rag=False so the model answers without retrieved context.
         retrievals = [
             (output1, llm_call_func, query, semantic_search_retrieve, True),
             (output4, llm_call_func, query, semantic_search_with_reranking, True, True, rerank_property),
@@ -219,6 +265,8 @@ def display_widget(
                 display(Markdown(response))
         status_output.clear_output()
 
+    # Build the input controls: editable query text, top-k slider, and the
+    # rerank property dropdown (the same property names stored in Weaviate).
     query_input = widgets.Text(
         description="",
         value=(
@@ -248,6 +296,7 @@ def display_widget(
         description="Rerank Property:",
         style={"description_width": "initial"},
     )
+    # One output widget per variant plus a shared status area, styled as boxes.
     output_style = {"border": "1px solid #ccc", "width": "100%"}
     output1 = widgets.Output(layout=output_style)
     output2 = widgets.Output(layout=output_style)
@@ -260,6 +309,8 @@ def display_widget(
         style={"button_color": "#eee", "font_color": "black"},
     )
     submit_button.on_click(on_button_click)
+    # Labels name each panel, and the VBox/HBox layout groups the five results
+    # into two rows beneath the controls.
     label1 = widgets.Label(value="Semantic Search")
     label2 = widgets.Label(value="BM25 Search")
     label3 = widgets.Label(value="Hybrid Search")
@@ -277,6 +328,7 @@ def display_widget(
     hbox_outputs2 = widgets.HBox(
         [vbox3, vbox5], layout={"justify_content": "space-between"}
     )
+    # Give every output box a fixed scrollable height, then render both rows.
     for output in (output1, output2, output3, output4, output5):
         output.layout.margin = "5px"
         output.layout.height = "300px"

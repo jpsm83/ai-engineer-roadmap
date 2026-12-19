@@ -4,6 +4,13 @@
 # - Together calls use TOGETHER_BASE_URL (default https://api.together.xyz/)
 # - the embedding model is loaded lazily so importing this file causes no download
 
+# Shared helper module for the Assignment 2 lesson and its unittests. It
+# centralizes dataset loading, the embedding model, cosine and Euclidean
+# vector math, the Together LLM request, and the notebook comparison widget.
+
+# Core imports: joblib loads saved embeddings, numpy does vector math, pandas
+# reads the CSV, requests and Together call the LLM API, and dateutil parses
+# date strings from the dataset.
 import json
 import os
 from pathlib import Path
@@ -15,16 +22,25 @@ import requests
 from dateutil import parser
 from together import Together
 
+# Prefer scikit-learn's optimized cosine_similarity; if importing it fails, the
+# pure-numpy fallback defined below is used instead.
 try:
     from sklearn.metrics.pairwise import cosine_similarity as _sk_cosine_similarity
 except Exception:  # pragma: no cover - scikit-learn is in requirements.txt
     _sk_cosine_similarity = None
 
+# FOLDER anchors relative data files to this helper's directory. The embedding
+# model name can be overridden by environment, and _embedding_model caches the
+# loaded SentenceTransformer so repeated queries do not reload or redownload it.
 FOLDER = Path(__file__).resolve().parent
 EMBEDDING_MODEL_NAME = os.environ.get("EMBEDDING_MODEL_NAME", "BAAI/bge-base-en-v1.5")
 _embedding_model = None
 
 
+# Load the BGE sentence-transformer on first use and reuse it afterwards.
+# Model resolution checks EMBEDDING_MODEL_PATH first, then a local candidate
+# under MODELS, then a cache folder (MODEL_M3 or MODELS), and finally falls
+# back to loading by model name from the normal Hugging Face cache.
 def get_embedding_model():
     """Load the BGE query encoder once, honouring local cache paths."""
     global _embedding_model
@@ -53,6 +69,9 @@ def get_embedding_model():
     return _embedding_model
 
 
+# Resolve Together API connection details from environment variables. The
+# course lab points TOGETHER_BASE_URL at its proxy; locally it defaults to the
+# public Together endpoint, and the key/header may be empty for a proxy.
 def get_proxy_url():
     """Together base URL. The course lab uses its Coursera proxy."""
     return os.environ.get("TOGETHER_BASE_URL", "https://api.together.xyz/")
@@ -66,15 +85,20 @@ def get_together_key():
     return os.environ.get("TOGETHER_API_KEY", "")
 
 
+# pprint displays Python data structures as indented JSON, used by lessons to
+# show record dicts and retrieval results in a readable form.
 def pprint(*args, **kwargs):
     print(json.dumps(*args, indent=2))
 
 
+# format_date normalizes CSV date strings to YYYY-MM-DD.
 def format_date(date_string):
     date_object = parser.parse(date_string)
     return date_object.strftime("%Y-%m-%d")
 
 
+# Resolve a data filename against this helper's folder when the path is not
+# absolute and does not already exist from the current working directory.
 def _resolve_data_path(path):
     path = Path(path)
     if path.is_absolute() or path.exists():
@@ -83,6 +107,8 @@ def _resolve_data_path(path):
     return candidate if candidate.exists() else path
 
 
+# read_dataframe loads the CSV, normalizes both date columns with format_date,
+# and returns a list of row dicts (records) instead of a DataFrame.
 def read_dataframe(path):
     df = pd.read_csv(_resolve_data_path(path))
     df["published_at"] = df["published_at"].apply(format_date)
@@ -90,6 +116,9 @@ def read_dataframe(path):
     return df.to_dict(orient="records")
 
 
+# concatenate_fields joins the chosen text fields of each row with spaces,
+# strips surrounding whitespace, and truncates to 493 characters; this builds
+# compact searchable text from sparse document records.
 def concatenate_fields(dataset, fields):
     concatenated_data = []
     for data in dataset:
@@ -102,21 +131,30 @@ def concatenate_fields(dataset, fields):
     return concatenated_data
 
 
+# Load shared news rows and precomputed document embeddings once at import
+# time. Their row order must match: cosine similarity scores align index-wise
+# with NEWS_DATA entries.
 NEWS_DATA = read_dataframe("news_data_dedup.csv")
 EMBEDDINGS = joblib.load(FOLDER / "embeddings.joblib")
 
 
+# cosine_similarity scores one query vector against a single vector or a stack
+# of vectors, returning a 1-D array aligned with the candidate rows so callers
+# can sort scores and map positions back to documents.
 def cosine_similarity(v1, array_of_vectors):
     """Cosine similarity between one vector and a vector or matrix of vectors."""
     v1 = np.asarray(v1)
     if len(np.shape(array_of_vectors)) == 1:
         array_of_vectors = [array_of_vectors]
     if _sk_cosine_similarity is not None:
+        # Reshape v1 into one row so sklearn can broadcast it against the
+        # candidate matrix, then keep the score array for those rows.
         v1_2d = v1.reshape(1, -1)
         if np.ndim(array_of_vectors) == 2:
             return _sk_cosine_similarity(v1_2d, array_of_vectors)[0]
         return _sk_cosine_similarity(v1_2d, np.asarray(array_of_vectors))[0]
 
+    # Fallback: compute normalized dot products manually for each vector.
     similarities = []
     for v2 in array_of_vectors:
         v2 = np.asarray(v2)
@@ -126,6 +164,9 @@ def cosine_similarity(v1, array_of_vectors):
     return np.asarray(similarities)
 
 
+# retrieve embeds a query and returns the top_k closest EMBEDDINGS row indices;
+# the Assignment 2 lesson writes its own retriever functions, so this helper is
+# available for shared use and comparison.
 def retrieve(query, top_k=5):
     query_embedding = get_embedding_model().encode(query)
     similarity_scores = cosine_similarity(query_embedding, EMBEDDINGS)
@@ -133,6 +174,11 @@ def retrieve(query, top_k=5):
     return similarity_indices[:top_k]
 
 
+# generate_with_single_input sends one prompt as a single assistant message to
+# Together's chat completions API and normalizes the response into a small dict
+# with "role" and "content" (plus "total_tokens" when usage is included). If no
+# API key is configured, it posts to the configured proxy URL directly; when a
+# key exists, it uses the Together SDK client.
 def generate_with_single_input(
     prompt: str,
     role: str = "assistant",
@@ -143,6 +189,8 @@ def generate_with_single_input(
     together_api_key=None,
     **kwargs,
 ):
+    # Build the request body; optional sampling settings are included only
+    # when provided so the API defaults apply otherwise.
     payload = {
         "model": model,
         "messages": [{"role": role, "content": prompt}],
@@ -154,6 +202,9 @@ def generate_with_single_input(
     if temperature is not None:
         payload["temperature"] = temperature
 
+    # Without an explicit key or TOGETHER_API_KEY, call the proxy endpoint over
+    # HTTP; otherwise use the official Together SDK and convert its response to
+    # a plain dict with model_dump().
     if (not together_api_key) and ("TOGETHER_API_KEY" not in os.environ):
         url = os.path.join(get_proxy_url(), "v1/chat/completions")
         response = requests.post(
@@ -172,6 +223,8 @@ def generate_with_single_input(
             role_value, "name", role_value
         ).lower()
 
+    # Collapse the last chat choice's message into the {"role", "content"}
+    # shape lessons expect; enum roles are converted to lowercase names.
     try:
         message = json_dict["choices"][-1]["message"]
         output_dict = {
@@ -188,6 +241,9 @@ def generate_with_single_input(
 
 
 
+# euclidean_distance computes straight-line distance between one vector and one
+# or many vectors. It accepts a 1-D vector as a list of candidates too, checks
+# shape compatibility, and returns a list of float distances.
 def euclidean_distance(v1, array_of_vectors):
     """Euclidean distance between one vector and a vector or list of vectors."""
     v1 = np.asarray(v1)
@@ -203,10 +259,19 @@ def euclidean_distance(v1, array_of_vectors):
         distances.append(float(np.sqrt(np.sum((v1 - v2) ** 2))))
     return distances
 
+# Notebook-only widget helpers, imported after the core functions so the rest
+# of the module works without using them.
 import ipywidgets as widgets
 from IPython.display import display, Markdown
 
+# display_widget builds the Assignment 2 comparison panel: a query box, a Top K
+# slider, and four output panes for semantic search, BM25, reciprocal rank
+# fusion, and no-RAG answers. Each button click calls llm_call_func once per
+# pane with the matching retriever settings.
 def display_widget(llm_call_func, semantic_search_retrieve, bm25_retrieve, reciprocal_rank_fusion):
+    # The click handler reads the query and top_k, clears old panes, and builds
+    # one call tuple per pane; the last tuple disables RAG and passes no
+    # retriever, while the first three enable RAG with different functions.
     def on_button_click(b):
         query = query_input.value
         top_k = slider.value
@@ -223,6 +288,8 @@ def display_widget(llm_call_func, semantic_search_retrieve, bm25_retrieve, recip
             (output3, llm_call_func, query, True, top_k, reciprocal_rank_fusion),
             (output4, llm_call_func, query, False, top_k, None)
         ]
+        # Run each (output, func, query, use_rag, top_k, retriever) tuple and
+        # render the returned Markdown response into its assigned pane.
         for output, func, query, use_rag, top_k, retriever in results:
             response = func(query=query, use_rag=use_rag, top_k=top_k, retrieve_function=retriever)
             with output:
@@ -230,6 +297,8 @@ def display_widget(llm_call_func, semantic_search_retrieve, bm25_retrieve, recip
         # Clear "Generating..." message
         status_output.clear_output()
         
+    # Input controls: free-text query and a slider choosing how many documents
+    # each retriever returns.
     query_input = widgets.Text(
         description='',
         placeholder='Type your query here',
@@ -245,6 +314,8 @@ def display_widget(llm_call_func, semantic_search_retrieve, bm25_retrieve, recip
         style={'description_width': 'initial'}
     )
     
+    # Create four styled output panes and a status pane, then a submit button
+    # wired to the click handler.
     output_style = {'border': '1px solid #ccc', 'width': '100%'}
     output1 = widgets.Output(layout=output_style)
     output2 = widgets.Output(layout=output_style)
@@ -263,6 +334,8 @@ def display_widget(llm_call_func, semantic_search_retrieve, bm25_retrieve, recip
     label3 = widgets.Label(value="Reciprocal Rank Fusion")
     label4 = widgets.Label(value="Without RAG")
 
+    # Inject CSS so the notebook widget panes and inputs keep a readable
+    # light-colored style.
     display(widgets.HTML("""
     <style>
         .custom-output {
@@ -288,6 +361,8 @@ def display_widget(llm_call_func, semantic_search_retrieve, bm25_retrieve, recip
     </style>
     """))
     
+    # Expose the input controls, then build one labelled vertical box per
+    # output pane and arrange them as two rows of two columns.
     display(query_input, slider, submit_button, status_output)
     
     # Create individual vertical containers for each label and output
@@ -300,6 +375,8 @@ def display_widget(llm_call_func, semantic_search_retrieve, bm25_retrieve, recip
     hbox_outputs1 = widgets.HBox([vbox1, vbox2], layout={'justify_content': 'space-between'})
     hbox_outputs2 = widgets.HBox([vbox3, vbox4], layout={'justify_content': 'space-between'})
 
+    # Give each output pane the same size, padding, scrolling, and CSS class
+    # before displaying the two rows.
     def style_outputs(*outputs):
         for output in outputs:
             output.layout.margin = '5px'

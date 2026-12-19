@@ -1,3 +1,6 @@
+# requests fetches the sample book chapter and the GitHub API listings;
+# weaviate builds the collection; Configure/Property/DataType/Tokenization
+# describe its schema; Filter restricts queries; generate_uuid5 makes stable ids.
 from typing import List
 import requests
 import re
@@ -16,16 +19,24 @@ from utils import (
     suppress_subprocess_output
 )
 
+# Download one AsciiDoc chapter from the Pro Git book. This single string is
+# the text that all the chunking strategies below will split.
 url = "https://raw.githubusercontent.com/progit/progit2/main/book/01-introduction/sections/what-is-git.asc"
 
+# Notebook inspection: dir() lists the attributes available on the HTTP
+# response object. The next line reads the response body as text.
 [att for att in requests.get(url).__dir__() if not att.startswith("_")]
 
 source_text = requests.get(url).text
 
 print(source_text[:1000])
 
+# A rough token estimate: about 1.3 tokens per whitespace-separated word.
 print(f"There are about {len(source_text.split())} words in this chapter. Depending on how your LLM tokenizes words, you'd expect roughly {round(len(source_text.split())*1.3)} tokens.")
 
+# Fixed-size chunking: split on whitespace into words, then take consecutive
+# slices of chunk_size words. No overlap, so each word appears in one chunk.
+# The function returns a list of strings, one chunk per slice.
 def get_chunks_fixed_size(text: str, chunk_size: int) -> List[str]:
     """
     Splits a given text into chunks of a specified fixed size.
@@ -57,16 +68,22 @@ def get_chunks_fixed_size(text: str, chunk_size: int) -> List[str]:
     # Return the list of word chunks
     return chunks
 
+# Build one fixed-size chunking run and inspect how many chunks it produced.
 fixed_size_chunks = get_chunks_fixed_size(source_text, chunk_size = 100)
 
 print(len(fixed_size_chunks))
 
 fixed_size_chunks[0:3]
 
+# Overlap setup: each chunk still steps forward by chunk_size words, but starts
+# overlap_int words before the step so adjacent chunks share boundary text.
 chunk_size = 100
 overlap_fraction = 0.1
 int(chunk_size * overlap_fraction)
 
+# Fixed-size chunking with overlap. The start index is moved back by overlap_int
+# (clamped at 0), so the last words of one chunk are repeated at the start of
+# the next. Returns a list of joined word strings, one per chunk.
 def get_chunks_fixed_size_with_overlap(text: str, chunk_size: int, overlap_fraction: float) -> List[str]:
     """
     Splits a given text into chunks of a fixed size with a specified overlap fraction between consecutive chunks.
@@ -105,6 +122,8 @@ def get_chunks_fixed_size_with_overlap(text: str, chunk_size: int, overlap_fract
     # Return the list of chunks
     return chunks
 
+# Compare three chunk sizes with 20% overlap; each run prints the first three
+# chunks so the word count per chunk and repeated boundary words are visible.
 for chosen_size in [5, 25, 100]:
     chunks = get_chunks_fixed_size_with_overlap(
         source_text, chosen_size, overlap_fraction=0.2)
@@ -113,6 +132,9 @@ for chosen_size in [5, 25, 100]:
     for i in range(3):
         print(f"Chunk {i+1}: {chunks[i]}")
 
+# Structure-aware chunking: paragraphs are separated by blank lines, and
+# AsciiDoc sections begin with a line starting "==". Splitting on those markers
+# keeps natural units together, unlike cutting after a fixed word count.
 # Split the text into paragraphs
 def get_chunks_by_paragraph(source_text: str) -> List[str]:
     return source_text.split("\n\n")
@@ -121,8 +143,11 @@ def get_chunks_by_paragraph(source_text: str) -> List[str]:
 def get_chunks_by_asciidoc_sections(source_text: str) -> List[str]:
     return source_text.split("\n==")
 
+# Inspect the function object; repr() shows its name and location.
 repr.__doc__, repr(get_chunks_by_asciidoc_sections)
 
+# Show what plain marker splitting produces for both separators. repr() makes
+# newlines and leading marker characters visible in each chunk preview.
 for marker in ["\n\n", "\n=="]:
     chunks = source_text.split(marker)
 
@@ -131,6 +156,11 @@ for marker in ["\n\n", "\n=="]:
     for i in range(3):
         print(f"Chunk {i+1}: {repr(chunks[i])}")
 
+# Mixed chunking: start from AsciiDoc sections, then use a text buffer to merge
+# pieces that are shorter than min_length words. The buffer carries a small
+# fragment forward and combines it with the next chunk until the threshold is
+# met, so the result has fewer tiny chunks while preserving section boundaries.
+# Returns a list of chunk strings, including any final buffered fragment.
 def mixed_chunking(source_text):
     """
     Splits the given source_text into chunks using a mix of fixed-size and variable-size chunking.
@@ -167,12 +197,17 @@ def mixed_chunking(source_text):
 
     return new_chunks
 
+# Preview the first three mixed chunks; repr() shows the separators in each
+# chunk string.
 mixed_chunks = mixed_chunking(source_text)
 for i in range(3):
     
     print(f"Chunk {i+1}: {repr(mixed_chunks[i])}")
     print("-"*50)
 
+# Fetch the book's section files from GitHub. For each chapter URL, the API
+# returns a JSON list of file entries; download each file's raw text and keep
+# its body plus chapter_title and filename metadata in one dict per section.
 def get_book_text_objects():
     # Source location
     text_objs = list()
@@ -199,6 +234,8 @@ def get_book_text_objects():
                 text_objs.append(text_obj)
     return text_objs
 
+# Inspect one downloaded section object to confirm its keys and metadata
+# before turning sections into chunk objects.
 # This will generate a list with 14 elements, one for each chapter
 book_text_objs = get_book_text_objects()
 
@@ -210,6 +247,9 @@ print("content: ", book_text_objs[0]['body'])
 print("-"*50)
 
 
+# Each chunk object is the dict that will become one Weaviate object. It copies
+# chapter_title and filename from the source section, stores the chunk text,
+# and records chunk_index so the chunk's position in its source is preserved.
 def build_chunk_objs(book_text_obj, chunks):
     """
     Constructs a list of chunk objects from a given book text object 
@@ -241,6 +281,9 @@ def build_chunk_objs(book_text_obj, chunks):
     # Return the list of chunk objects
     return chunk_objs
 
+# Build all four chunking strategies over every book section. chunk_obj_sets
+# maps strategy name -> list of chunk objects; later each strategy becomes a
+# property value in Weaviate so they can be compared with the same search.
 # Get multiple sets of chunks - according to chunking strategy
 chunk_obj_sets = dict()
 
@@ -266,9 +309,14 @@ for book_text_obj in book_text_objs:
 
 print(chunk_obj_sets.keys())
 
+# Preview two objects from one strategy to see the metadata fields carried
+# alongside the chunk text.
 chunk_type = 'fixed_size_25' # Change it to check the different chunks!
 chunk_obj_sets[chunk_type][0:2]
 
+# Start embedded Weaviate with the text2vec-transformers module; if embedded
+# startup fails because ports are already in use, extract those ports from the
+# error and connect to the local instance instead.
 # Loading the client
 with suppress_subprocess_output():
     try:
@@ -290,6 +338,11 @@ client
 
 client.collections.__dir__()
 
+# Create the chunking_example collection once. Properties store chunk text and
+# metadata; chunking_strategy uses FIELD tokenization so the entire strategy
+# name is one exact-match token for filtering, and chunk_index is an integer.
+# The named vector "vector" is produced from the chunk text by the transformers
+# module at the Flask inference URL.
 # Creating the collection
 if not client.collections.exists("chunking_example"):
     collection = client.collections.create(
@@ -318,6 +371,8 @@ else:
 
 len(collection), collection
 
+# Total chunk count across all strategies, printed for comparison before
+# inserting. The collection may already contain the objects from an earlier run.
 chunk_obj_sets.keys(), 
 total_chunks = 0
 for chunk_strategy_name in chunk_obj_sets.keys():
@@ -325,6 +380,10 @@ for chunk_strategy_name in chunk_obj_sets.keys():
 
 print(f"total number of chunks in all chunk strategies `{list(chunk_obj_sets.keys())}`: ", total_chunks)
 
+# Insert each chunk object once, tagging it with its strategy name. The batch
+# handles the HTTP calls; generate_uuid5 gives each chunk a stable UUID based on
+# its properties. Because the collection is empty only on the first run, the
+# insertion check prevents duplicates on later runs.
 # Adding elements in the collection - this insertion should NOT run as the collection is already vectorized for you. 
 if len(collection) == 0:
     with collection.batch.fixed_size(batch_size=1, concurrent_requests=1) as batch:
@@ -336,12 +395,17 @@ if len(collection) == 0:
                     uuid=generate_uuid5(chunk_obj)
                 )
 
+# aggregate.over_all counts objects, optionally with a filter. Here it gives
+# the total and then one count per chunking_strategy tag.
 print(f"Total count: {collection.aggregate.over_all().total_count}")
 for chunking_strategy in chunk_obj_sets.keys():
     where_filter = Filter.by_property('chunking_strategy').equal(chunking_strategy) # Filter by chunking strategy
     count = collection.aggregate.over_all(filters = where_filter).total_count # Aggregate with filtering
     print(f"Object count for {chunking_strategy}: {count}")
 
+# Compare the four chunking strategies on the same semantic query. For each
+# strategy, filter to its chunks, ask near_text for the two closest chunks, and
+# print the returned chunk text.
 search_string = "history of git"  # Or "available git remote commands"
 
 for chunking_strategy in chunk_obj_sets.keys():
@@ -353,6 +417,8 @@ for chunking_strategy in chunk_obj_sets.keys():
         print(f"{obj.properties['chunk']}")
         print()
 
+# Repeat the strategy comparison with a different query to see how the chunks
+# retrieved change with the question.
 search_string = "how to add the url of a remote repository"  # Or "available git remote commands"
 
 for chunking_strategy in chunk_obj_sets.keys():
@@ -364,6 +430,9 @@ for chunking_strategy in chunk_obj_sets.keys():
         print(f"{obj.properties['chunk']}")
         print()
 
+# RAG demo: retrieve chunks for the query, join their text into a context
+# string, insert it into the prompt template, and send the completed prompt to
+# the LLM. The template's two placeholders are search_string and context.
 PROMPT = "Using this information and only this information, please explain {search_string} in a few short points.\nContext: {context}"
 
 # Set number of chunks to retrieve to compensate for different chunk sizes
@@ -378,6 +447,9 @@ n_chunks_by_strat['para_chunks'] = 8
 n_chunks_by_strat['fixed_size_100'] = 2
 n_chunks_by_strat['para_chunks_min_25'] = 2
 
+# Run the same RAG query for each chunking strategy, using the per-strategy
+# retrieval count above so each prompt gets a comparable amount of context.
+# Print the strategy name and the model's answer for comparison.
 # Perform Retreval augmented generation
 search_string = "history of git"  # Or "available git remote commands"
 
@@ -398,5 +470,6 @@ for chunking_strategy in chunk_obj_sets.keys():
     print(f"Response:\n\t{response['content']}")
     print()
 
+# Release the embedded Weaviate resources after all queries complete.
 # Don't forget to close the client!
 client.close()

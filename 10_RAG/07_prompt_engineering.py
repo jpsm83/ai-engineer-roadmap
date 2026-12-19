@@ -1,6 +1,8 @@
 # Module 4 - Prompt Engineering
 # Study copy of the DeepLearning.AI / Weaviate RAG course ungraded lab.
 
+# The first two helpers send prompts and return {'role', 'content'} dicts;
+# generate_params_dict builds a kwargs dict for a later helper call.
 from utils import (
     generate_with_single_input, 
     generate_with_multiple_input, 
@@ -11,6 +13,9 @@ from utils import (
 # 1 - Text Classification with LLMs
 # ---------------------------------------------------------------------------
 
+# Build a few-shot classification prompt: it defines the two labels, gives six
+# examples, includes the query, and tells the model to answer with one word.
+# The function returns the prompt string; the caller sends it to the model.
 def check_if_outfit_or_supplement(query):
     prompt = f"""
 Determine the category of the following query as either "nutritional" or "outfit" related.
@@ -32,15 +37,20 @@ Answer only one single word.
 """
     return prompt
     
+# Test one query. max_tokens=2 leaves room only for the requested one-word
+# answer, and the returned content is the model's label.
 # Testing a simple query
 query = "Give me the available vitamins supplement you have in your catalogue."
 generate_with_single_input(check_if_outfit_or_supplement(query), max_tokens = 2)
 
+# ANSI colors make correct (green) and incorrect (red) labels visible.
 # ASCII color codes
 GREEN = '\033[92m'
 RED = '\033[91m'
 RESET = '\033[0m'
 
+# Labeled queries form a small evaluation set. Each item has the input query
+# and the expected category; the loop below compares the model output to it.
 queries = [
     {"query": "Where can I buy whey protein?", "label": "Nutritional"},
     {"query": "Recommended vitamins for winter", "label": "Nutritional"},
@@ -53,6 +63,9 @@ queries = [
     {"query": "Casual wear that supports healthy living", "label": "Outfit"}
 ]
 
+# Run the classifier on each labeled query. Build its prompt, call the single
+# input helper with the tiny max_tokens cap, extract content, then print green
+# or red depending on whether result equals the expected label.
 for item in queries:
     query = item["query"]
     prompt = check_if_outfit_or_supplement(query)
@@ -72,6 +85,9 @@ for item in queries:
 # 2 - Parameter Setting Based on Tasks
 # ---------------------------------------------------------------------------
 
+# The router prompt asks the model to decide whether a query asks for content
+# creation ("creative") or facts/procedures ("technical"). It returns that
+# label string from the response content; validation happens in answer_query.
 def decide_if_technical_or_creative(query):
     """
     Determines whether a given query is creative or technical in nature.
@@ -97,12 +113,19 @@ def decide_if_technical_or_creative(query):
     label = result['content']
     return label
 
+# Demo the router on one technical question and one creative request; the
+# printed label is the first model call's output.
 queries = ["What is Pi-hole?", 
            "Suggest to me three places to visit in South America"]
 for query in queries:
     label =decide_if_technical_or_creative(query)
     print(f"Query: {query}, label: {label}")
 
+# Two-step task: classify the query first, then choose sampling settings for
+# that category before answering. generate_params_dict returns the kwargs dict
+# and the single-input helper is called with **kwargs. Technical queries use
+# low temperature/top_p for precision; creative queries use higher values for
+# variety; other labels fall back to middle settings. Returns the answer text.
 def answer_query(query):
     """
     Processes a query and generates an appropriate response by categorizing the query
@@ -143,6 +166,7 @@ def answer_query(query):
     result = response['content']
     return result
 
+# Run the two-step answer for the same two queries and print the final text.
 queries = ["What is Pi-hole?", 
            "Suggest to me three places to visit in South America"]
 for query in queries:
@@ -153,6 +177,10 @@ for query in queries:
 # 3 - Guiding the LLM to Output Specific Objects
 # ---------------------------------------------------------------------------
 
+# This prompt describes the device catalog, IDs, actions, and example JSON
+# outputs, then asks the model to translate one command into a JSON list.
+# generate_system_call sends it with low temperature/top_p and returns the raw
+# content string; the caller does not parse it here, it just prints it.
 def generate_system_call(command):
     PROMPT = f"""
 You are an assistant program that converts natural language commands into structured JSON for controlling smart home devices. The JSON should conform to a specific format describing the device, action, and parameters. Here's how you can do it:
@@ -260,12 +288,17 @@ Always output a list even if there is only one command to be applied, do not out
     result = generate_with_single_input(**kwargs)
     return result['content']
 
+# Demo the prompt-only JSON approach on a simple command and a more ambiguous
+# one; each print shows the model's returned text, which should be JSON.
 print(generate_system_call("Play a chill playlist very loud"))
 
 print(generate_system_call("I'm tired today, please make my living room a very cozy ambient, it is really cold today too."))
 
 # 3.2 Using LLM structured output parameter
 
+# Pydantic models describe the expected JSON fields and their meanings. Field
+# descriptions are sent to the model as schema hints, and model_json_schema()
+# produces the JSON Schema that goes in response_format below.
 from pydantic import BaseModel, validator, conint, Field
 from typing import Literal, Union, Optional, List
 import json
@@ -286,6 +319,10 @@ transcript = (
     )
 
 
+# The model sees two messages plus a response_format that says "return JSON
+# matching the VoiceNote schema". It returns a JSON string in content, which
+# json.loads turns into a Python dict for pretty-printing; no VoiceNote object
+# is constructed here.
 messages=[
             {
                 "role": "system",
@@ -302,6 +339,7 @@ response_format={
             "schema": VoiceNote.model_json_schema(),
         }
 
+# Send the messages and schema, then parse the returned structured content.
 result = generate_with_multiple_input(messages, response_format = response_format)
 result_json = json.loads(result['content'])
 print(json.dumps(result_json, indent=2))

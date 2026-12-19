@@ -1,3 +1,5 @@
+# Weaviate client classes configure collections and queries; joblib loads the
+# saved travel records that will become objects in the collection.
 from weaviate.classes.config import Configure, Property, DataType
 from weaviate.classes.query import Filter
 from typing import List
@@ -20,6 +22,10 @@ from utils import (
 
 # !pip show weaviate-client
 
+# Start an embedded Weaviate instance. The environment_variables enable the
+# transformer-based vectorizer and reranker modules, which call the Flask
+# inference server at 127.0.0.1:5000 for embeddings and reranking scores.
+# ---------------------------------------------------------------------------
 # with suppress_subprocess_output():
 client = weaviate.connect_to_embedded(
     persistence_data_path="./.collections",
@@ -31,13 +37,20 @@ client = weaviate.connect_to_embedded(
     }
 )
 
+# Probe the collection namespace; the print/length lines below are notebook
+# inspection cells that show what the API exposes.
 client
 
+# Load the sample travel dataset as a list of dicts, one destination per
+# object. print_object_properties displays the fields of the first record.
 data = joblib.load("data.joblib")
 print_object_properties(data[0])
 
 len(data)
 
+# Named vector configuration: the vector is named "vector" and Weaviate builds
+# it from the listed text properties (concatenated in this order when vectorizing).
+# Passing the inference URL points the text2vec-transformers module at Flask.
 vectorizer_config = [
     Configure.NamedVectors.text2vec_transformers(
                 name="vector", # This is the name you will need to access the vectors of the objects in your collection
@@ -54,6 +67,10 @@ if client.collections.exists("example_collection"):
 else:
     print("Not exist")
 
+# Remove any collection left from an earlier run so the create call starts
+# clean. properties defines the schema: text fields get vectorized/displayed,
+# while user_ratings is numeric and last_updated is a date. The reranker
+# config enables the transformers reranker for queries that request reranking.
 if not client.collections.exists('example_collection'): # Creates only if the collection does not exist
     collection = client.collections.create(
             name='example_collection',
@@ -77,6 +94,8 @@ else:
 
 print(collection)
 
+# A second create attempt shows what happens when the collection already
+# exists: Weaviate raises, and the lesson catches and prints the error.
 try:
     collection = client.collections.create(
         name='example_collection',
@@ -98,8 +117,13 @@ try:
 except Exception as e:
     print(e)
 
+# list_all returns a mapping of collection names to their configs; listing the
+# keys confirms example_collection is present.
 client.collections.list_all().keys()
 
+# Insert the travel records through a fixed-size batch. Each record gets a
+# deterministic UUID derived from its contents, and its dict keys must match
+# the property names declared in the schema above.
 # Set up a batch process with specified fixed size and concurrency
 with collection.batch.fixed_size(
     batch_size=1, 
@@ -118,10 +142,15 @@ with collection.batch.fixed_size(
                 uuid=uuid,
             )
 
+# len(collection) reports how many objects were stored; dir() shows the
+# available collection methods for notebook exploration.
 len(collection)
 
 collection.__dir__()
 
+# Fetch objects without a query vector: here a property filter returns at most
+# two records whose user_ratings value is at least 3.5. result.objects is the
+# list of returned objects, each with .properties and .uuid.
 # Here we are fetching 2 objects with a filter by property, filtering by 'user_ratings, only objects with value greater or equal to 3.5'
 result = collection.query.fetch_objects(
     limit = 2, 
@@ -136,12 +165,17 @@ obj = result.objects[0]
 
 obj.properties
 
+# Semantic search: near_text embeds the query and ranks objects by vector
+# similarity. The search result wraps its objects in .objects; the loop prints
+# each destination's properties.
 result = collection.query.near_text(query = 'I want suggestions to travel during Winter. I want cheap places.', limit = 4)
 
 # Let's iterate over the result objects and return their properties
 for obj in result.objects:
     print_object_properties(obj.properties)
 
+# Add a metadata filter to semantic search: only objects with budget exactly
+# "Low" are considered. The limit caps returned objects after filtering.
 result = collection.query.near_text(
     query = 'I want suggestions to travel during Winter. I want cheap places.', 
     filters = Filter.by_property('budget').equal('Low'),
@@ -151,6 +185,8 @@ result = collection.query.near_text(
 for obj in result.objects:
     print_object_properties(obj.properties)
 
+# contains_any broadens the filter to either "Low" or "Moderate" budget
+# objects while still using semantic ranking for the query.
 result = collection.query.near_text(query = 'I want suggestions to travel during Winter. I want cheap places.', 
                                     filters = Filter.by_property('budget').contains_any(['Low','Moderate']),
                                     limit = 4)
@@ -159,6 +195,8 @@ result = collection.query.near_text(query = 'I want suggestions to travel during
 for obj in result.objects:
     print_object_properties(obj.properties)
 
+# BM25 is keyword-based ranking rather than vector search. The same budget
+# filter narrows the candidate set before ranking the matching terms.
 result = collection.query.bm25(
     query = 'I want suggestions to travel during Winter. I want cheap places.', 
     filters = Filter.by_property('budget').contains_any(['Low','Moderate']),
@@ -168,6 +206,9 @@ result = collection.query.bm25(
 for obj in result.objects:
     print_object_properties(obj.properties)
 
+# Hybrid combines BM25 keyword scores and vector similarity. alpha sets the
+# blend: values near 0 favor keyword matching and values near 1 favor vectors,
+# so 0.3 keeps keyword search dominant while adding semantic signal.
 result = collection.query.hybrid(
     query = 'I want suggestions to travel during Winter. I want cheap places.', 
     filters = Filter.by_property('budget').contains_any(['Low','Moderate']),
@@ -179,6 +220,9 @@ result = collection.query.hybrid(
 for obj in result.objects:
     print_object_properties(obj.properties)
 
+# Reranking runs a second, cross-encoder model over the top semantic results.
+# Rerank(prop="attractions", query="Fun places") asks Weaviate to score each
+# candidate's attractions text against the rerank query, then reorder them.
 from weaviate.classes.query import Rerank
 
 
@@ -191,9 +235,12 @@ response = collection.query.near_text(
     )
 )
 
+# The reranked result is stored in response; this loop still iterates over
+# result from the previous query, as written in the lesson.
 # Let's iterate over the result objects and return their properties
 for obj in result.objects:
     print_object_properties(obj.properties)
 
+# Release the embedded Weaviate resources when the script finishes.
 # Don't forget to close the client!
 client.close()

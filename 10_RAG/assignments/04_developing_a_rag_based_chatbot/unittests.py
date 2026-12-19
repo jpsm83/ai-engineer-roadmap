@@ -1,3 +1,6 @@
+# Grader helpers for Assignment 4. Each test_* function takes a learner function, builds a list of
+# test_case results inside a nested g(), calls print_feedback(cases), and assumes the LLM/API
+# environment is available when run. test_case fields (failed, msg, want, got) describe failures.
 import os
 import re
 import time
@@ -8,8 +11,12 @@ import numpy as np
 import joblib
 
 
+# Verifies the FAQ/product router: the learner function must be a Python function, run without
+# raising on an FAQ query, return a str, and contain only one word so it is a clean route label.
 def test_check_if_faq_or_product(learner_func):
     def g():
+        # Every test follows this shape: check the object is a function, call it in a try/except,
+        # and append test_case results whose failed/msg/want/got fields print_feedback renders.
         function_name = learner_func.__name__
         cases = []
         t = test_case()
@@ -51,6 +58,8 @@ def test_check_if_faq_or_product(learner_func):
     cases = g()
     print_feedback(cases)
 
+# Checks query_on_faq runs on an FAQ query and returns a dict (its kwargs request payload), which
+# is the handoff format the script expects to unpack into the LLM helper.
 def test_query_on_faq(learner_func):
     def g():
         function_name = learner_func.__name__
@@ -86,6 +95,7 @@ def test_query_on_faq(learner_func):
     print_feedback(cases)
 
 
+# Checks decide_task_nature runs without raising on an FAQ-style sample and returns a str label.
 def test_decide_task_nature(learner_func):
     def g():
         function_name = learner_func.__name__
@@ -121,6 +131,8 @@ def test_decide_task_nature(learner_func):
     print_feedback(cases)
 
 
+# Checks get_params_for_task returns a dict containing 'top_p' and 'temperature', then verifies
+# sampling sanity for 'technical', 'creative', and an unknown task label (top_p < 1, temperature <= 1.3).
 def test_get_params_for_task(learner_func):
     def g():
         function_name = learner_func.__name__
@@ -173,6 +185,7 @@ def test_get_params_for_task(learner_func):
             return [t]
         cases.append(t)
         
+        # Exercise both named presets and an unrecognized label to confirm the default fallback.
         tasks = ['technical', 'creative', 'asd']
         for task in tasks:
             output = learner_func(task)
@@ -193,6 +206,8 @@ def test_get_params_for_task(learner_func):
     cases = g()
     print_feedback(cases)
 
+# Local copy of the lesson's JSON cleanup + parser for grader use: strips newlines, single quotes,
+# and doubled braces, then json.loads; decode errors return None instead of raising.
 import json
 def parse_json_output(llm_output: str) -> dict:
     """
@@ -222,6 +237,8 @@ def parse_json_output(llm_output: str) -> dict:
         print(f"JSON parsing failed: {e}")
         return None
     
+# Checks generate_metadata_from_query runs on sample queries and that at least one output can be
+# parsed by the local parse_json_output helper; it tries queries until one yields a dict.
 def test_generate_metadata_from_query(learner_func):
     def g():
 
@@ -236,6 +253,7 @@ def test_generate_metadata_from_query(learner_func):
             return [t]
         cases.append(t)
         
+        # Smoke call: the function must not raise on a sample query before the JSON retry loop.
         query = "What are the blue t-shirts you have available?"
         try:
             output = learner_func(query)
@@ -245,6 +263,7 @@ def test_generate_metadata_from_query(learner_func):
             t.want = f"{function_name} must run without exceptions"
             t.got = str(e)
             return [t]
+        # Try several phrasings; one valid JSON output is enough for the test to pass.
         queries = ["What are the blue t-shirts you have available?", "Give-me three example of shoes.", "Make a wonderful look for a night party."]
         for i,query in enumerate(queries):
             t = test_case()
@@ -264,8 +283,10 @@ def test_generate_metadata_from_query(learner_func):
                 t.want = f"Output must be parseable by parse_json_output"
                 t.got = str(e)
                 return [t]
+            # Stop on the first output that parses into a dict.
             if json_output is not None:
                 break
+            # Only when the final query also fails to produce valid JSON is this case marked failed.
             if i == len(queries) - 1:
                 t.failed = True
                 t.msg = f"Your solution could not provide a valid json for any of the test queries. Test queries = {queries}"

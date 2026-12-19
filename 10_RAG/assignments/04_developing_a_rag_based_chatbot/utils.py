@@ -1,4 +1,7 @@
 # Study-copy helpers for Assignment 4: Developing a RAG-based Chatbot.
+# Shared toolbox imported by the RAG labs: LLM request helpers, embedding/server utilities, and
+# terminal/notebook chat front ends. It has no lesson script of its own; other files call these.
+# requests/json/os/re handle HTTP, config, and parsing; Together is the direct API client when a key is set.
 import requests
 import json
 import os
@@ -8,6 +11,9 @@ from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from typing import Any, Dict, List
 from together import Together
 
+# get_proxy_url returns TOGETHER_BASE_URL or Together's public URL; get_proxy_headers builds the
+# Authorization header; get_together_key reads the raw TOGETHER_API_KEY. These small accessors
+# describe the fallback HTTP path used when no Together SDK key is involved.
 def get_proxy_url():
     """
     Get the proxy URL from environment variable or fall back to Together.ai endpoint.
@@ -30,6 +36,8 @@ def get_together_key():
     return os.environ.get("TOGETHER_API_KEY", "")
 
 
+# make_url prints the Phoenix tracing UI URL: the Coursera workspace URL when WORKSPACE_ID is set,
+# otherwise the local Phoenix UI. It only prints; it does not open a browser.
 def make_url():
     """
     Print the URL of the Phoenix tracing UI.
@@ -47,6 +55,8 @@ def make_url():
     print(f"{bold}FOLLOW THIS URL TO OPEN THE UI: {url}{reset}")
 
 
+# restart_kernel calls os._exit(0) so Jupyter can start a fresh kernel. A plain Python script
+# cannot restart itself, so script-based lessons avoid calling this.
 def restart_kernel():
     """
     Exit the current process so Jupyter can start a fresh kernel.
@@ -57,6 +67,9 @@ def restart_kernel():
     """
     os._exit(0)
 
+# generate_params_dict does not call a model: it packages prompt, role, temp/top_p/max_tokens, and
+# model name into a kwargs dictionary. The None defaults mean "unset" and are omitted from the
+# actual API payload by the request helpers below.
 def generate_params_dict(
     prompt: str,
     temperature: float = None,
@@ -83,8 +96,13 @@ def generate_params_dict(
     kwargs = {"prompt": prompt, 'role':role, "temperature": temperature, "top_p": top_p, "max_tokens": max_tokens, 'model': model}
 
 
+    # The returned dict is meant to be spread with ** into generate_with_single_input, so its keys
+    # match that function's parameter names (prompt, role, temperature, top_p, max_tokens, model).
     return kwargs
 
+# generate_with_single_input sends one chat message and always returns {'role', 'content'}.
+# With no API key it POSTs directly to the proxy /v1/chat/completions; otherwise it uses the
+# Together SDK, then normalizes either response to the last choice's role and content text.
 def generate_with_single_input(prompt: str,
                                role: str = 'user',
                                top_p: float = None,
@@ -104,6 +122,8 @@ def generate_with_single_input(prompt: str,
     else:
         payload_temperature = temperature
 
+    # Build an OpenAI-compatible request: one message from role+prompt, the token limit, reasoning
+    # disabled, and any extra **kwargs merged in. temperature/top_p are added only if actually set.
     payload = {
         "model": model,
         "messages": [{'role': role, 'content': prompt}],
@@ -117,6 +137,7 @@ def generate_with_single_input(prompt: str,
     if payload_top_p is not None:
         payload["top_p"] = payload_top_p
 
+    # No key available: POST the JSON payload to the proxy URL and decode the HTTP response body.
     if (not together_api_key) and ('TOGETHER_API_KEY' not in os.environ):
         url = os.path.join(get_proxy_url(), 'v1/chat/completions')
         response = requests.post(url, json = payload, verify=False)
@@ -126,12 +147,16 @@ def generate_with_single_input(prompt: str,
             json_dict = json.loads(response.text)
         except Exception as e:
             raise Exception(f"Failed to get correct output from LLM call.\nException: {e}\nResponse: {response.text}")
+    # Key available (passed in or from the environment): use Together's SDK and dump the response
+    # object to a plain dict. Its role is an enum, so .name.lower() makes it match the proxy shape.
     else:
         if together_api_key is None:
             together_api_key = os.environ['TOGETHER_API_KEY']
         client = Together(api_key =  together_api_key)
         json_dict = client.chat.completions.create(**payload).model_dump()
         json_dict['choices'][-1]['message']['role'] = json_dict['choices'][-1]['message']['role'].name.lower()
+    # Both paths leave json_dict with OpenAI-style choices; extract the last message into the
+    # simple {'role','content'} dict returned to every lesson caller.
     try:
         output_dict = {'role': json_dict['choices'][-1]['message']['role'], 'content': json_dict['choices'][-1]['message']['content']}
     except Exception as e:
@@ -139,6 +164,8 @@ def generate_with_single_input(prompt: str,
     return output_dict
 
 
+# Embedding config shared with the Flask server. The module-level model and lock implement lazy,
+# thread-safe initialization: the first caller loads the model, later callers reuse it.
 EMBEDDING_MODEL_NAME = os.environ.get(
     "EMBEDDING_MODEL_NAME", "BAAI/bge-base-en-v1.5"
 )
@@ -147,6 +174,9 @@ _embedding_model = None
 _embedding_model_lock = threading.Lock()
 
 
+# get_embedding_model returns the shared SentenceTransformer, loading it on first use under a lock.
+# It checks an explicit EMBEDDING_MODEL_PATH, a local <MODELS>/<model name> directory, a cache
+# folder (MODEL_M3 or MODELS), then the default Hugging Face cache so offline caches work too.
 def get_embedding_model():
     """
     Load (once) the sentence-transformers model used by the course labs.
@@ -185,12 +215,17 @@ def get_embedding_model():
         return _embedding_model
 
 
+# encode() turns one string into a numpy vector; normalize_embeddings=True scales it to unit
+# length so dot products behave like cosine similarity, and tolist() makes it JSON-serializable.
 def generate_embedding(text: str):
     """Embed a single string and return it as a plain list of floats."""
     vector = get_embedding_model().encode(text, normalize_embeddings=True)
     return vector.tolist()
 
 
+# suppress_subprocess_output redirects stdout/stderr at both the Python and file-descriptor level
+# so native child processes (such as embedded Weaviate) cannot spam notebook output. The finally
+# block restores the original descriptors even if the wrapped code raises.
 @contextmanager
 def suppress_subprocess_output():
     """
@@ -199,6 +234,7 @@ def suppress_subprocess_output():
     """
     import sys
 
+    # Flush Python streams, save the original fd 1/2, then point both descriptors at /dev/null.
     sys.stdout.flush()
     sys.stderr.flush()
     devnull_fd = os.open(os.devnull, os.O_WRONLY)
@@ -210,6 +246,7 @@ def suppress_subprocess_output():
         with open(os.devnull, "w") as devnull_stream:
             with redirect_stdout(devnull_stream), redirect_stderr(devnull_stream):
                 yield
+    # Restore the original stdout/stderr and close the saved descriptors on exit.
     finally:
         os.dup2(stdout_fd, 1)
         os.dup2(stderr_fd, 2)
@@ -218,6 +255,8 @@ def suppress_subprocess_output():
         os.close(devnull_fd)
 
 
+# print_object_properties prints one Weaviate properties dict line by line, truncating each value
+# to max_chars so long fields do not flood notebook output.
 def print_object_properties(properties: Dict, max_chars: int = 300):
     """Print a Weaviate object's properties, truncating long values."""
     for key, value in properties.items():
@@ -227,6 +266,8 @@ def print_object_properties(properties: Dict, max_chars: int = 300):
         print(f"{key}: {text}")
 
 
+# Best-effort parser for embedded Weaviate startup errors: regexes scan the message for numbers
+# near "port", "grpc", or "http" and return (http_port, grpc_port), using None for missing ones.
 def extract_ports(error_message: str):
     """
     Best-effort extraction of the HTTP and gRPC ports from an embedded
@@ -240,6 +281,7 @@ def extract_ports(error_message: str):
     http_port = int(http_match.group(1)) if http_match else None
     grpc_port = int(grpc_match.group(1)) if grpc_match else None
 
+    # Prefer labeled matches above; if absent, fall back to the first two generic "port" numbers.
     if http_port is None and port_matches:
         http_port = int(port_matches[0])
     if grpc_port is None and len(port_matches) > 1:
@@ -248,6 +290,9 @@ def extract_ports(error_message: str):
     return http_port, grpc_port
 
 
+# generate_with_multiple_input is the multi-turn version of the request helper: it accepts the
+# full messages list directly so chat history can be sent. It duplicates the proxy/SDK branching
+# and returns {'role','content'} for the newest assistant reply.
 def generate_with_multiple_input(messages: List[Dict],
                                top_p: float = None,
                                temperature: float = None,
@@ -265,6 +310,8 @@ def generate_with_multiple_input(messages: List[Dict],
     else:
         payload_temperature = temperature
 
+    # Build the OpenAI-compatible payload from the full messages list, token cap, reasoning
+    # disabled, and any extra **kwargs; temperature/top_p are added only when set, as above.
     payload = {
         "model": model,
         "messages": messages,
@@ -300,6 +347,9 @@ def generate_with_multiple_input(messages: List[Dict],
     return output_dict
 
 
+# call_llm_with_context is the history-aware wrapper: it appends the user prompt to the shared
+# context list, sends the whole history through generate_with_multiple_input, appends the
+# assistant reply, and returns that reply. Mutating context preserves memory for the next turn.
 def call_llm_with_context(prompt: str, context: list, role: str = 'user', **kwargs):
     """
     Calls a language model with the given prompt and context to generate a response.
@@ -317,6 +367,8 @@ def call_llm_with_context(prompt: str, context: list, role: str = 'user', **kwar
     return response
 
 
+# print_properties dumps one Weaviate object's properties dict as sorted, indented JSON for
+# debugging retrieved objects.
 def print_properties(item):
     print(
         json.dumps(
@@ -326,6 +378,8 @@ def print_properties(item):
     )
 
 
+# ChatBot owns conversation state and the terminal chat loop. It keeps the system prompt, greeting,
+# messages list, and generator_function that converts each user prompt into LLM request kwargs.
 class ChatBot:
     """
     A simple chatbot class for handling user interactions using an LLM.
@@ -334,6 +388,8 @@ class ChatBot:
     to generate responses related to a clothing store.
     """
     def __init__(self, generator_function, model: str = "Qwen/Qwen3.5-9B", context_window: int = 20):
+        # Seed conversation with system instructions plus a greeting assistant message, cap how
+        # many recent messages are sent as context, and remember the model name for each call.
         # Initialize system and greeting messages
         self.system_prompt = {
             'role': 'system',
@@ -349,6 +405,8 @@ class ChatBot:
         self.context_window = context_window  # Limit of past messages to consider
         self.model = model  # Model name to use for inference
 
+    # Sends messages through the Together SDK with explicit sampling values and returns the
+    # response dumped to a dict. Errors are caught and returned as {'error': ...} so chat survives.
     def call_llm(self, messages: List[Dict[str, str]], temperature: float = 1.0, top_p: float = 1.0, max_tokens: int = 500) -> Dict[str, Any]:
         """
         Calls the language model API with the provided messages and parameters.
@@ -356,6 +414,8 @@ class ChatBot:
         # The course file calls a global together_client created by the lab
         # environment. Build it here from TOGETHER_API_KEY.
         together_client = Together(api_key=os.environ.get("TOGETHER_API_KEY", ""))
+        # chat.completions.create returns a typed completion object; model_dump() turns it into the
+        # plain nested dict the callers expect.
         try:
             response = together_client.chat.completions.create(
                 model=self.model,
@@ -369,6 +429,9 @@ class ChatBot:
             print(f"[Error] LLM API call failed: {e}")
             return {"error": str(e)}
 
+    # chat runs one turn: take the last context_window messages, turn the user prompt into LLM
+    # request kwargs via generator_function, force the configured model, call the model with that
+    # recent history, then append the user message and new assistant reply to the full conversation.
     def chat(self, prompt: str, role: str = 'user') -> Dict[str, str]:
         """
         Handles a single round of user interaction and updates the conversation context.
@@ -378,15 +441,20 @@ class ChatBot:
         # The course hardcodes meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo.
         # This study copy uses the same model as the other local labs.
         params_dict['model'] = self.model
+        # recent_context is a slice copy; call_llm_with_context appends the prompt and reply to it,
+        # so recent_context[-1] is the new assistant response to append to self.conversation.
         content = call_llm_with_context(context=recent_context, **params_dict)  # Get response from model
         self.conversation.append({"role": "user", 'content': prompt})  # Append user message
         self.conversation.append(recent_context[-1])  # Append latest assistant message
         return content
 
+    # Format one message dict as "Role: content" for terminal printing.
     def format_message(self, message: Dict[str, str]) -> str:
         """Format one conversation turn for the terminal chatbot."""
         return f"{message['role'].capitalize()}: {message['content']}"
 
+    # start_conversation prints the greeting and loops on input(), calling chat() for each line
+    # until the user types "end conversation" (case-insensitive).
     def start_conversation(self) -> None:
         """
         Starts a terminal-based conversation loop with the user.
@@ -400,6 +468,7 @@ class ChatBot:
             response = self.chat(prompt)
             print(self.format_message(response))
 
+    # Reset history to the original system prompt plus greeting.
     def clear_conversation(self) -> None:
         """
         Resets the conversation to its initial state.
@@ -407,6 +476,8 @@ class ChatBot:
         self.conversation = [self.system_prompt, self.initial_message]
 
 
+# ChatWidget is the ipywidgets front end used inside Jupyter. It wraps a ChatBot and renders
+# messages as HTML bubbles, including product images for IDs mentioned in assistant replies.
 class ChatWidget:
     """
     A widget-based UI for interacting with the ChatBot using ipywidgets.
@@ -414,6 +485,8 @@ class ChatWidget:
     Displays messages, handles user input, and dynamically loads related images.
     """
     def __init__(self, generator_function):
+        # Imports are inside the constructor so non-Jupyter labs can import utils without
+        # ipywidgets/IPython. The widget owns a ChatBot using the supplied generator_function.
         # Imported here so the other labs can use utils without Jupyter.
         import ipywidgets as widgets
         from IPython.display import display
@@ -433,6 +506,9 @@ class ChatWidget:
         self.display()  # Display the UI
         self.refresh_messages()  # Show initial messages
 
+    # Button click handler: ignore blank input, append the user bubble, show a temporary
+    # "Thinking..." bubble, clear the input and image strip, then run the model call on a background
+    # thread so the widget remains responsive.
     def send_message(self, _):
         """
         Handles sending a user message from the text input field.
@@ -447,6 +523,8 @@ class ChatWidget:
         # Handle bot response in a separate thread
         threading.Thread(target=self.process_bot_response, args=(user_message,)).start()
 
+    # Background worker: ask the ChatBot for the reply, pull its content text, load any mentioned
+    # product images, and re-render the conversation once the answer arrives.
     def process_bot_response(self, user_message):
         """
         Gets the response from the bot and updates the UI accordingly.
@@ -456,6 +534,8 @@ class ChatWidget:
         self.extract_and_process_ids(response_content)  # Process any mentioned IDs
         self.refresh_messages()  # Refresh message display
 
+    # Finds patterns like "ID: 123" or "ID: 123, 456" in the assistant answer, splits comma lists,
+    # deduplicates against unique_ids, and loads an image for each newly mentioned ID.
     def extract_and_process_ids(self, message: str):
         """
         Finds and processes any 'ID: <number>' entries in the message to load images.
@@ -468,6 +548,8 @@ class ChatWidget:
                 self.unique_ids.add(id)
                 self.load_image(id)
 
+    # If the image file exists, build a small VBox card (image widget + ID label) and append it to
+    # the horizontal image_area. Missing files are silently skipped.
     def load_image(self, id: str):
         """
         Loads an image associated with the given ID and displays it in the image area.
@@ -489,6 +571,7 @@ class ChatWidget:
             vbox = widgets.VBox([img_widget, id_label])
             self.image_area.children += (vbox,)
 
+    # Append the Markdown-rendered user message as a gray HTML bubble to output_area.
     def display_user_message(self, message: str):
         """
         Displays the user's message in the output HTML area.
@@ -500,6 +583,7 @@ class ChatWidget:
                          f"<div style='margin: 0; white-space: normal; color: black !important;'>{escaped_message}</div></div>")
         self.output_area.value = html_content
 
+    # Append a yellow "Thinking..." assistant bubble while the model request is in flight.
     def show_thinking(self):
         """
         Temporarily shows a 'Thinking...' placeholder from the assistant.
@@ -510,6 +594,9 @@ class ChatWidget:
                          f"<div style='margin: 0; white-space: normal; color: black !important;'>Thinking...</div></div>")
         self.output_area.value = html_content
 
+    # Rebuild output_area from scratch from chat_bot.conversation after each reply: user bubbles
+    # are gray, assistant bubbles are green, and both are rendered with Markdown. This replaces
+    # the temporary thinking bubble with the full up-to-date history.
     def refresh_messages(self):
         """
         Re-renders the entire conversation history in the output area.
@@ -530,6 +617,8 @@ class ChatWidget:
         html_content += "</div>"
         self.output_area.value = html_content
 
+    # Compose the input row (text field + Send button) and main vertical layout (output area,
+    # image strip, input row), then hand it to IPython's display function.
     def display(self):
         """
         Sets up and displays the chat widget user interface with images aligned at the bottom right.

@@ -11,16 +11,22 @@
 # It also adds Phoenix tracing and compares standard vs simplified runs.
 # See README.md for the course links and local adaptations.
 
+# Lesson imports: pandas/joblib for data, collection helpers for Weaviate,
+# Weaviate Filter/query types, and shared LLM/tracing helpers from utils.
 import pandas as pd
 from setup_collections import ensure_faq_collection, ensure_products_collection
 
 
 # --- Notebook code cell 3 ---
+# Filter builds metadata predicates for Weaviate queries; weaviate is the
+# client; joblib loads the bundled FAQ/product datasets.
 from weaviate.classes.query import Filter
 import weaviate
 import joblib
 
 # --- Notebook code cell 4 ---
+# unittests contains the grading checks; json pretty-prints response dicts;
+# utils supplies the LLM call, UI, printing, and URL helpers used below.
 import unittests
 import json
 from utils import (
@@ -34,6 +40,8 @@ from utils import (
 # Kill processes on ports before importing flask_app and weaviate_server
 # WARNING: Running this cell twice may kill the active kernel
 
+# Importing these starts/loads the local inference server and embedded Weaviate
+# client that the notebook relies on. (In this study copy they are disabled.)
 import flask_app
 import weaviate_server
 
@@ -42,6 +50,7 @@ import weaviate_server
 # ---------------------------------------------------------------------------
 
 # --- Notebook code cell 6 ---
+# Connect to the local Weaviate HTTP port 8079 and gRPC port 50050.
 client = weaviate.connect_to_local(port=8079, grpc_port=50050)
 
 # ---------------------------------------------------------------------------
@@ -49,12 +58,15 @@ client = weaviate.connect_to_local(port=8079, grpc_port=50050)
 # ---------------------------------------------------------------------------
 
 # --- Notebook code cell 8 ---
+# Phoenix/OpenTelemetry imports: px launches the local UI, register creates the
+# tracer provider, Status/StatusCode let spans record success or failure.
 import phoenix as px
 from phoenix.otel import register
 from opentelemetry.trace import Status, StatusCode
 
 # --- Notebook code cell 9 ---
 # Launch the lab and the URL
+# make_url prints the Phoenix UI address; launch_app starts Phoenix locally.
 make_url()
 session = px.launch_app()
 
@@ -63,6 +75,8 @@ session = px.launch_app()
 # ---------------------------------------------------------------------------
 
 # --- Notebook code cell 11 ---
+# Open the Phoenix model-pricing settings page so token costs shown in traces
+# are priced correctly (optional).
 make_url("/settings/models")
 
 # --- Notebook code cell 14 ---
@@ -73,6 +87,9 @@ phoenix_project_name = "chatbot"
 # With phoenix, we just need to register to get the tracer provider with the appropriate endpoint. 
 # Different from the ungraded lab, you will NOT use auto_instrument = True, as there are LLM calls not needed to be traced (examples, calls within unittests etc.)
 
+# register returns a tracer provider pointed at the local Phoenix collector;
+# get_tracer gives the tracer used to open spans around routing/retrieval/LLM
+# steps later. Spans are what the Phoenix UI displays as traces.
 tracer_provider_phoenix = register(project_name=phoenix_project_name, endpoint="http://127.0.0.1:6006/v1/traces")
 
 # Retrieve a tracer for manual instrumentation
@@ -88,6 +105,8 @@ tracer = tracer_provider_phoenix.get_tracer(__name__)
 
 # --- Notebook code cell 17 ---
 # Loading products data
+# The products dataset is a list of dicts with fields like product_id, price,
+# productDisplayName, categories, color, gender, usage, season, and year.
 products_data = joblib.load('dataset/clothes_json.joblib')
 
 # --- Notebook code cell 18 ---
@@ -99,6 +118,7 @@ products_data[0]
 # ---------------------------------------------------------------------------
 
 # --- Notebook code cell 21 ---
+# The FAQ dataset is a list of dicts with question, answer, and type keys.
 faq = joblib.load("dataset/faq.joblib")
 
 # --- Notebook code cell 22 ---
@@ -111,6 +131,9 @@ faq[:2]
 
 # --- Notebook code cell 26 ---
 # The output is a dictionary containing the role and content from the LLM call, as well as the token usage.:
+# generate_with_single_input returns the OpenAI-compatible response: text at
+# choices[0].message.content and token counts under usage; the print shows the
+# full nested shape.
 result = generate_with_single_input("What are the primary colors?")
 print(json.dumps(result, indent = 2))
 
@@ -127,6 +150,9 @@ print(result['usage']['total_tokens'])
 # ---------------------------------------------------------------------------
 
 # --- Notebook code cell 32 ---
+# Package the prompt and sampling options into a dict whose keys match
+# generate_with_single_input's parameters, so the call site can spread it with
+# **kwargs. Lower temperature is more deterministic; max_tokens caps reply length.
 def generate_params_dict(
     prompt: str,
     temperature: float = 1.0,
@@ -166,11 +192,14 @@ def generate_params_dict(
     return kwargs
 
 # --- Notebook code cell 33 ---
+# Demo: build a deterministic params dict and pass it as keyword arguments.
 kwargs = generate_params_dict("Solve 3x^2 + 5 = 0")
 print(kwargs)
 
 # --- Notebook code cell 34 ---
 # Now you can call the LLM 
+# **kwargs spreads the dict into generate_with_single_input; the response again
+# has content at choices[0].message.content and token usage under usage.
 result = generate_with_single_input(**kwargs)
 content = result['choices'][0]['message']['content']
 total_tokens = result['usage']['total_tokens']
@@ -186,6 +215,9 @@ print(f"Content: {content}\n\nTotal Tokens: {total_tokens}")
 
 # --- Notebook code cell 37 ---
 # GRADED CELL 
+# First routing stage: ask a cheap LLM call to label the query FAQ or Product.
+# Returns (label, total_tokens); the label decides which retrieval path
+# answer_query runs later, and tokens are added to the query's cost.
 def check_if_faq_or_product(query, simplified = False):
     """
     Determines whether a given instruction prompt is related to a frequently asked question (FAQ) or a product inquiry.
@@ -199,6 +231,8 @@ def check_if_faq_or_product(query, simplified = False):
       None if the label is inconclusive.
     """
  
+    # Two prompt variants: the full prompt carries more few-shot examples; the
+    # simplified prompt keeps fewer to spend fewer tokens per routing call.
     # If not simplified, uses a more complex prompt
     if not simplified:
         PROMPT = f"""Label the following instruction as an FAQ related answer or a product related answer for a clothing store.
@@ -241,6 +275,8 @@ def check_if_faq_or_product(query, simplified = False):
     ######### GRADED PART ENDS HERE ############
     ##############################################
         
+    # Open a "tool" span for the routing step and record its inputs. Phoenix
+    # shows this span as the parent of the LLM call nested inside it.
     with tracer.start_as_current_span("routing_faq_or_product", openinference_span_kind = 'tool') as span:
         span.set_input(str({"query":query, "simplified": simplified}))
         
@@ -248,6 +284,7 @@ def check_if_faq_or_product(query, simplified = False):
         kwargs = generate_params_dict(PROMPT, temperature = 0, max_tokens = 10)
 
         # Call generate_with_single_input with **kwargs
+        # The nested "llm" span captures the model call and its token/model metadata.
         with tracer.start_as_current_span("router_call", openinference_span_kind = 'llm') as router_span:
             router_span.set_input(kwargs)
             try:
@@ -280,12 +317,16 @@ def check_if_faq_or_product(query, simplified = False):
         else:
             label = 'undefined'
     
+        # Return the normalized label and the routing call's token total.
         return label, total_tokens
 
 # --- Notebook code cell 38 ---
+# Run the provided grader for the router with sample queries and labels.
 unittests.test_check_if_faq_or_product(check_if_faq_or_product)
 
 # --- Notebook code cell 40 ---
+# Demo comparison: run both prompt variants on five queries and print the
+# predicted label and token count for each (colored by correctness/budget).
 queries = [
     'What is your return policy?', 
     'Give me three examples of blue T-shirts you have available.', 
@@ -309,6 +350,9 @@ for query, correct_label in zip(queries, labels):
 # ---------------------------------------------------------------------------
 
 # --- Notebook code cell 42 ---
+# Turn a list of FAQ dicts (keys: question, answer, type) into one
+# newline-delimited text block. @tracer.tool marks this helper as a tool span
+# in Phoenix. The returned layout is inserted into query_on_faq's prompts.
 @tracer.tool
 def generate_faq_layout(faq_dict):
     """
@@ -337,12 +381,14 @@ def generate_faq_layout(faq_dict):
 
 # --- Notebook code cell 43 ---
 # You can generate a full faq_layout with the entire FAQ questions
+# The layout uses Question/Answer/Type labels that query_on_faq's prompt reads.
 faq_layout = generate_faq_layout(faq)
 print(faq_layout[:1000])
 
 # --- Notebook code cell 44 ---
 # You can choose some faq questions and generate a layout from them. 
 # They just need to be in a list with dictionaries with the necessary keys: 'question', 'answer' and 'type'
+# Passing a slice shows how a handful of entries renders.
 print(generate_faq_layout(faq[1:2]))
 
 # ---------------------------------------------------------------------------
@@ -350,12 +396,16 @@ print(generate_faq_layout(faq[1:2]))
 # ---------------------------------------------------------------------------
 
 # --- Notebook code cell 46 ---
+# Get or create the "Faq" collection; the batch block below populates it so
+# query.near_text can retrieve relevant entries later.
 faq_collection = ensure_faq_collection(client)
 
 # --- Notebook code cell 48 ---
 from tqdm import tqdm
 from weaviate.util import generate_uuid5
 # Set up a batch process with specified fixed size and concurrency
+# fixed_size groups add_object calls into batches; exiting the with block
+# flushes the last queued objects. Each FAQ dict is stored as properties.
 with faq_collection.batch.fixed_size(batch_size=20, concurrent_requests=5) as batch:
     # Iterate over a subset of the dataset
     for document in tqdm(faq):
@@ -369,9 +419,13 @@ with faq_collection.batch.fixed_size(batch_size=20, concurrent_requests=5) as ba
         )
 
 # --- Notebook code cell 50 ---
+# Semantic search on the FAQ collection: Weaviate embeds the query text and
+# returns the 5 nearest FAQ objects in res.objects (each has .properties,
+# .uuid, and .metadata).
 res = faq_collection.query.near_text("What is the return policy?", limit = 5)
 
 # --- Notebook code cell 51 ---
+# Dump the stored properties of each matched FAQ object.
 for obj in res.objects:
     print_properties(obj)
 
@@ -382,6 +436,10 @@ for obj in res.objects:
 # --- Notebook code cell 53 ---
 # GRADED CELL 
 
+# Exercise 2: build the LLM call parameters for answering an FAQ question.
+# Returns a kwargs dict (not a model response); the caller later spreads it
+# into generate_with_single_input. simplified=False puts the whole FAQ in the
+# prompt; simplified=True retrieves the 5 nearest FAQ entries first.
 def query_on_faq(query, simplified = False, **kwargs):
     """
     Constructs a prompt to query an FAQ system and generates a response.
@@ -424,6 +482,7 @@ def query_on_faq(query, simplified = False, **kwargs):
             span.set_attribute("output", str(kwargs))
             span.set_status(Status(StatusCode.OK))
     
+            # Return the parameter dict for the final FAQ answer call.
             return kwargs
         
    
@@ -481,17 +540,21 @@ def query_on_faq(query, simplified = False, **kwargs):
             span.set_attribute("output", str(kwargs))
             span.set_status(Status(StatusCode.OK))
     
+            # Return the parameter dict for the final FAQ answer call.
             return kwargs
 
 # --- Notebook code cell 54 ---
+# Run the query_on_faq grader: simplified prompt must include at most 5 FAQs.
 unittests.test_query_on_faq(query_on_faq)
 
 # --- Notebook code cell 55 ---
 # Get the dictionary of arguments
+# Standard path: the prompt embeds the entire FAQ layout (largest token cost).
 kwargs = query_on_faq("I received the dress I ordered but I don't like it. How can I return it?")
 
 # --- Notebook code cell 56 ---
 # The number of split tokens in this prompt is:
+# Count whitespace-separated words as a rough prompt-size proxy.
 print(len(kwargs['prompt'].split()))
 
 # --- Notebook code cell 58 ---
@@ -499,18 +562,22 @@ print(len(kwargs['prompt'].split()))
 result = generate_with_single_input(**kwargs)
 
 # --- Notebook code cell 60 ---
+# Print the answer text returned by the standard prompt.
 print(result['choices'][0]['message']['content'])
 
 # --- Notebook code cell 61 ---
 # Get the total tokens
+# Token usage for the standard final answer call.
 print(result['usage']['total_tokens'])
 
 # --- Notebook code cell 63 ---
 # Get the dictionary of arguments
+# Simplified path: retrieves the 5 nearest FAQs before building the prompt.
 kwargs = query_on_faq("I received the dress I ordered but I don't like it. How can I return it?", simplified = True)
 
 # --- Notebook code cell 64 ---
 # The number of split tokens in this prompt is:
+# Compare this word count with the standard prompt above.
 print(len(kwargs['prompt'].split()))
 
 # --- Notebook code cell 65 ---
@@ -518,10 +585,12 @@ print(len(kwargs['prompt'].split()))
 result = generate_with_single_input(**kwargs)
 
 # --- Notebook code cell 66 ---
+# Print the answer for the simplified prompt.
 print(result['choices'][0]['message']['content'])
 
 # --- Notebook code cell 67 ---
 # Get the total tokens
+# Token usage for the simplified final answer call.
 print(result['usage']['total_tokens'])
 
 # ---------------------------------------------------------------------------
@@ -530,6 +599,9 @@ print(result['usage']['total_tokens'])
 
 # --- Notebook code cell 70 ---
 # GRADED CELL 
+# Exercise 3: classify a product query as "creative" (suggestions/outfits) or
+# "technical" (catalogue facts/prices). Returns (label, total_tokens); the
+# label later selects sampling parameters in get_params_for_task.
 def decide_task_nature(query, simplified = True):
     """
     Determines the nature of a query, labeling it as either creative or technical.
@@ -584,8 +656,10 @@ def decide_task_nature(query, simplified = True):
     ##############################################
 
     
+    # Tool span for the routing step; the nested LLM span records the model call.
     with tracer.start_as_current_span("decide_task_nature", openinference_span_kind="tool") as span:
     # Generate the kwards dictionary by passing the PROMPT, low temperature and max_tokens = 1
+        # Low temperature plus max_tokens=1 pushes the model toward a single label token.
         span.set_input({"query":query, "simplified": simplified})
         kwargs = generate_params_dict(PROMPT, temperature = 0, max_tokens = 1)
 
@@ -612,12 +686,15 @@ def decide_task_nature(query, simplified = True):
         span.set_output(str({"label": label, 'total_tokens':total_tokens}))
         span.set_status(Status(StatusCode.OK))    
     
+        # Return the predicted label and the routing call's token count.
         return label, total_tokens
 
 # --- Notebook code cell 71 ---
+# Run the grader for the task-nature router.
 unittests.test_decide_task_nature(decide_task_nature)
 
 # --- Notebook code cell 72 ---
+# Demo queries paired with their expected creative/technical labels.
 queries = ["Give me two sneakers with vibrant colors.",
            "What are the most expensive clothes you have in your catalogue?",
            "I have a green Dress and I like a suggestion on an accessory to match with it.",
@@ -628,6 +705,8 @@ queries = ["Give me two sneakers with vibrant colors.",
 labels = ['technical', 'technical', 'creative', 'technical', 'creative']
 
 # --- Notebook code cell 73 ---
+# Demo comparison: ANSI green marks a correct label or <=150 tokens; red marks
+# a wrong label or a call over the token threshold.
 for query, correct_label in zip(queries, labels):
     response, total_tokens = decide_task_nature(query, simplified = True)
     label = response
@@ -646,6 +725,9 @@ for query, correct_label in zip(queries, labels):
 # ---------------------------------------------------------------------------
 
 # --- Notebook code cell 75 ---
+# Pick sampling settings for the final answer based on the routed task label:
+# creative gets more randomness, technical stays tighter, and any unexpected
+# label gets fallback defaults. Returns a dict merged into generate_params_dict.
 @tracer.tool
 def get_params_for_task(task):
     """
@@ -686,10 +768,14 @@ def get_params_for_task(task):
 
 # --- Notebook code cell 77 ---
 # Let's remember the data structure of a product
+# Inspect one product record to see the fields metadata filters can target.
 products_data[0]
 
 # --- Notebook code cell 79 ---
 # Run this cell to generate the dictionary with the possible values for each key
+# Collect all observed values per categorical field into `values`. The metadata
+# prompt embeds these sets so the LLM only proposes values that exist in the
+# catalogue. Identifier/price/name/subCategory/year fields are skipped.
 values = {}
 for d in products_data:
     for key, val in d.items():
@@ -701,6 +787,7 @@ for d in products_data:
 
 # --- Notebook code cell 80 ---
 # Example of possible values for the feature 'season'
+# Notebook inspection: show the unique season labels gathered above.
 values['season']
 
 # ---------------------------------------------------------------------------
@@ -708,6 +795,11 @@ values['season']
 # ---------------------------------------------------------------------------
 
 # --- Notebook code cell 82 ---
+# Ask the LLM for a JSON object of metadata filters matching the query. The
+# prompt includes the valid values from `values`; the expected JSON always has
+# gender, masterCategory, articleType, baseColour, price, usage, and season
+# keys with list values (price is a min/max dict). Returns (raw content string,
+# total_tokens); section 5.3 parses the string and builds Weaviate filters.
 def generate_metadata_from_query(query):
     """
     Generates metadata in JSON format based on a given query to filter clothing items.
@@ -755,6 +847,7 @@ def generate_metadata_from_query(query):
 
     Query: {query}
              """
+    # Tool span for metadata generation; the nested span wraps the LLM call.
     with tracer.start_as_current_span("generate_metadata_from_query", openinference_span_kind="tool") as span:
         span.set_input(query)
         with tracer.start_as_current_span("llm_call", openinference_span_kind="llm") as metadata_span:
@@ -783,9 +876,12 @@ def generate_metadata_from_query(query):
         span.set_status(Status(StatusCode.OK))   
 
     
+    # Return the raw JSON text and token count; parsing happens separately.
     return content, total_tokens
 
 # --- Notebook code cell 83 ---
+# Demo: ask for metadata for a query with a $300 per-item cap; raw JSON comes
+# back as text, and cells 84-85 print it and its token cost.
 content, total_tokens = generate_metadata_from_query("Create a look for a man that suits a sunny day in the park. I don't want to spend more than 300 dollars on each piece.")
 
 # --- Notebook code cell 84 ---
@@ -799,9 +895,12 @@ print(total_tokens)
 # ---------------------------------------------------------------------------
 
 # --- Notebook code cell 88 ---
+# Get or create/populate the products collection; the retrieval helpers below
+# search and filter this collection.
 products_collection = ensure_products_collection(client)
 
 # --- Notebook code cell 89 ---
+# Notebook inspection: length/count of objects in the products collection.
 len(products_collection)
 
 # ---------------------------------------------------------------------------
@@ -809,6 +908,9 @@ len(products_collection)
 # ---------------------------------------------------------------------------
 
 # --- Notebook code cell 91 ---
+# Tool-span helper that cleans common LLM JSON quirks (newlines, single quotes,
+# doubled braces) and json.loads the text. Returns a dict, or None after
+# printing the parse error when JSONDecodeError occurs.
 @tracer.tool
 def parse_json_output(llm_output):
     """
@@ -838,6 +940,10 @@ def parse_json_output(llm_output):
         print(f"JSON parsing failed: {e}")
         return None
 
+# Tool-span helper that converts parsed metadata into Weaviate Filter objects.
+# Text keys use contains_any(list); price becomes greater_than(min) and
+# less_than(max), skipping the 0/"inf" sentinel values that mean unbounded.
+# Returns None when there is no parsed metadata to filter on.
 @tracer.tool
 def get_filter_by_metadata(json_output: dict | None = None):
     """
@@ -901,10 +1007,16 @@ def get_filter_by_metadata(json_output: dict | None = None):
     return filters
 
 
+# Pipeline helper: query -> metadata JSON text from the LLM -> parsed dict ->
+# Weaviate filters. Returns (filters, tokens spent on the metadata LLM call)
+# for get_relevant_products_from_query to pass to near_text.
 @tracer.tool
 def generate_filters_from_query(query):
+    # 1) LLM call returning JSON text plus its token usage.
     json_string, total_tokens = generate_metadata_from_query(query)
+    # 2) Clean and parse that text into a dict (None on failure).
     json_output = parse_json_output(json_string)
+    # 3) Convert the dict into a list of Filter objects (None if no metadata).
     filters = get_filter_by_metadata(json_output)
     return filters, total_tokens
 
@@ -915,6 +1027,12 @@ def generate_filters_from_query(query):
 # --- Notebook code cell 94 ---
 # GRADED CELL
 
+# Exercise 4: retrieve up to 20 relevant product objects for a query.
+# simplified=True runs only near_text semantic search (no metadata LLM, 0 tool
+# tokens). simplified=False first builds metadata filters, searches with
+# Filter.all_of, and if fewer than 10 hits come back retries while dropping
+# filters in importance order until at least 5 results are returned.
+# Returns (results.objects, total tool tokens spent).
 def get_relevant_products_from_query(query, simplified = False):
     """
     Retrieve the most relevant products for a given query by applying semantic search and optional filters.
@@ -941,10 +1059,13 @@ def get_relevant_products_from_query(query, simplified = False):
     
     # If simplified, just do a semantic search with 20 objects and return it
     if simplified:
+        # Retriever span for the no-filter search; results.objects are Weaviate
+        # objects whose .properties the caller later formats into prompt text.
         with tracer.start_as_current_span("get_relevant_products_from_query", openinference_span_kind="retriever") as span:  
             span.set_input({'query':query, 'simplified':simplified})
             
             ### YOUR CODE BELOW ###
+            # near_text embeds the query and returns the 20 closest products.
             results = products_collection.query.near_text(query, limit=20)
 
             # Set the retrieved documents as attributes on the span
@@ -967,11 +1088,16 @@ def get_relevant_products_from_query(query, simplified = False):
             return results.objects, 0  # Total tokens in this case is 0 because there was no LLM call!
     # If not simplified, perform the previous workflow by generating the filters and then doing a semantic search with them
     
+    # Non-simplified path: build metadata filters first, then search with them
+    # inside a retriever span. The returned objects feed generate_items_context.
     with tracer.start_as_current_span("get_relevant_products_from_query", openinference_span_kind="retriever") as span:  
         span.set_input({'query':query, 'simplified':simplified})
+        # Returns (list of Filter or None, tokens used by the metadata LLM call).
         filters, total_tokens = generate_filters_from_query(query)  # Generate filters based on the query
 
     # Check if there are no applicable filters
+        # No usable filters: fall back to plain semantic search, keeping the
+        # metadata token count so cost reporting still includes the LLM call.
         if filters is None or len(filters) == 0:
             span.set_attribute("retrieval.filters", '')
             results = products_collection.query.near_text(query, limit=20) 
@@ -986,6 +1112,7 @@ def get_relevant_products_from_query(query, simplified = False):
             span.set_status(Status(StatusCode.OK))  
             return results.objects, total_tokens
     # Query with filters and limit to the top 20 relevant objects
+        # Filter.all_of combines all Filter objects with AND for near_text.
         span.set_attribute("retrieval.filters", str(filters))
         results = products_collection.query.near_text(query, filters=Filter.all_of(filters), limit=20)
         span.set_attribute("retrieval.len", len(results.objects))
@@ -998,6 +1125,9 @@ def get_relevant_products_from_query(query, simplified = False):
             )
     
         # If the result set contains fewer than 10 products, try reducing filters to broaden the search
+        # importance_order lists property names from most to least important.
+        # At step i, filtered_filters keeps only filters whose target appears
+        # later in the list, dropping one more top constraint each retry.
         importance_order = [ 'baseColour', 'masterCategory', 'usage', 'masterCategory', 'season', 'articleType', 'gender']
         if len(results.objects) < 10:
             # Iterate through the importance order of filters
@@ -1027,22 +1157,29 @@ def get_relevant_products_from_query(query, simplified = False):
         return results.objects, total_tokens  # Return the final set of relevant products
 
 # --- Notebook code cell 95 ---
+# Demo query used for both standard and simplified product retrieval.
 query = "Give me three T-shirts to use in sunny days"
 
 # --- Notebook code cell 96 ---
+# Standard retrieval generates metadata filters first, so total_tokens is the
+# token cost of the metadata LLM call.
 t, total_tokens = get_relevant_products_from_query(query)
 
 # --- Notebook code cell 97 ---
+# Notebook inspection: show tokens spent building the metadata filters.
 total_tokens
 
 # --- Notebook code cell 99 ---
+# Simplified retrieval skips metadata generation and uses plain semantic search.
 t, total_tokens = get_relevant_products_from_query(query, simplified = True)
 
 # --- Notebook code cell 100 ---
+# Notebook inspection: simplified path should report 0 tool tokens.
 total_tokens
 
 # --- Notebook code cell 102 ---
 # Test your solution!
+# Grader compares simplified retrieval's 20 product IDs with the answer key.
 unittests.test_get_relevant_products_from_query(get_relevant_products_from_query)
 
 # ---------------------------------------------------------------------------
@@ -1050,6 +1187,9 @@ unittests.test_get_relevant_products_from_query(get_relevant_products_from_query
 # ---------------------------------------------------------------------------
 
 # --- Notebook code cell 104 ---
+# Tool helper: turn Weaviate product result objects into a newline-separated
+# text block of product fields (ID, name, category, usage, gender, type,
+# color, season, year) that query_on_products puts into the final prompt.
 @tracer.tool
 def generate_items_context(results):
     """
@@ -1088,6 +1228,8 @@ def generate_items_context(results):
     return t  # Return the complete formatted string with product details
 
 # --- Notebook code cell 105 ---
+# Notebook inspection: preview the product context text built from the last
+# retrieval result t.
 print(generate_items_context(t)[:1000])
 
 # ---------------------------------------------------------------------------
@@ -1095,6 +1237,11 @@ print(generate_items_context(t)[:1000])
 # ---------------------------------------------------------------------------
 
 # --- Notebook code cell 107 ---
+# Build the final product-answer prompt. Pipeline: route task nature to pick
+# sampling parameters, retrieve relevant products, format them as context, and
+# ask the LLM to answer using those products and cite their IDs.
+# Returns (kwargs, total_tokens) for the final call; total_tokens accumulates
+# routing + metadata costs, not the final answer's own tokens.
 @tracer.tool
 def query_on_products(query, simplified = False):
     """
@@ -1114,6 +1261,8 @@ def query_on_products(query, simplified = False):
     str: The content of the generated response from the LLM based on the provided query and product 
          information.
     """
+    # Tracks tokens spent in routing and metadata generation; the final answer
+    # call's tokens are added by the caller after the LLM call.
     total_tokens = 0
     # Determine if the query is technical or creative in nature
     
@@ -1147,9 +1296,12 @@ def query_on_products(query, simplified = False):
     )
     
     # Generate kwargs (parameters dict) for parameterized input to the LLM with , Prompt, role = 'assistant' and **parameters_dict
+    # Merging **parameters_dict adds the task-specific temperature/top_p from
+    # get_params_for_task on top of the prompt and role settings.
     kwargs = generate_params_dict(PROMPT, role='assistant', **parameters_dict) 
 
     
+    # Hand back final-answer call params plus routing/metadata token cost.
     return kwargs, total_tokens
 
 # ---------------------------------------------------------------------------
@@ -1157,26 +1309,33 @@ def query_on_products(query, simplified = False):
 # ---------------------------------------------------------------------------
 
 # --- Notebook code cell 109 ---
+# Standard product pipeline: routing + metadata-filtered retrieval build kwargs.
 kwargs, total_tokens = query_on_products('Make a wonderful look for a man attending a wedding party happening during night.', simplified = False)
 
 # --- Notebook code cell 110 ---
+# Send the assembled kwargs to the LLM and print the answer text.
 result = generate_with_single_input(**kwargs)
 print(result['choices'][0]['message']['content'])
 
 # --- Notebook code cell 112 ---
+# Total query cost = accumulated tool tokens + final answer call tokens.
 print(f"Total tokens used in the query is: {total_tokens + result['usage']['total_tokens']}")
 
 # --- Notebook code cell 114 ---
+# Simplified product pipeline: no metadata LLM, plain semantic retrieval.
 kwargs, total_tokens = query_on_products('Make a wonderful look for a man attending a wedding party happening during night.', simplified = True)
 
 # --- Notebook code cell 115 ---
+# Notebook inspection: accumulated routing/retrieval tokens for simplified path.
 total_tokens
 
 # --- Notebook code cell 116 ---
+# Call the LLM with the simplified kwargs and print the answer.
 result = generate_with_single_input(**kwargs)
 print(result['choices'][0]['message']['content'])
 
 # --- Notebook code cell 117 ---
+# Compare total query cost for the simplified path against the standard one.
 print(f"Total tokens used in the query is: {total_tokens + result['usage']['total_tokens']}")
 
 # ---------------------------------------------------------------------------
@@ -1184,6 +1343,10 @@ print(f"Total tokens used in the query is: {total_tokens + result['usage']['tota
 # ---------------------------------------------------------------------------
 
 # --- Notebook code cell 120 ---
+# Final orchestrator used by the chatbot. Routes FAQ vs Product, delegates to
+# the matching prompt builder (query_on_faq or query_on_products), swaps in the
+# stronger answer model, and returns (kwargs, total_tokens) for
+# generate_with_single_input. @tracer.tool records it as a tool span.
 @tracer.tool
 def answer_query(query, model = "meta-llama/Llama-3.3-70B-Instruct-Turbo",simplified=False):
     """
@@ -1209,6 +1372,8 @@ def answer_query(query, model = "meta-llama/Llama-3.3-70B-Instruct-Turbo",simpli
     total_tokens += tokens
     
     # If the query is neither FAQ nor Product, return a default response
+    # Fallback branch: this path returns just the prompt dict (not a tuple),
+    # instructing the assistant to answer from its existing context.
     if label not in ['FAQ', 'Product']:
         return {
             "role": "assistant",
@@ -1219,10 +1384,13 @@ def answer_query(query, model = "meta-llama/Llama-3.3-70B-Instruct-Turbo",simpli
     # Process the query based on its label
     if label == 'FAQ':
         # Handle FAQ-related queries
+        # query_on_faq returns only kwargs; routing tokens are already counted.
         kwargs = query_on_faq(query, simplified=simplified)
     elif label == 'Product':
         try:
             # Handle Product-related queries, with error handling in place
+            # query_on_products also returns tokens spent on task routing and
+            # metadata filters; add them to the running total.
             kwargs, tokens = query_on_products(query, simplified=simplified)
             # Add the tokens to the total tokens
             total_tokens += tokens
@@ -1235,29 +1403,36 @@ def answer_query(query, model = "meta-llama/Llama-3.3-70B-Instruct-Turbo",simpli
                            f"Query provided by the user: {query}")
             }, total_tokens
     # Set the model to answer the final query - usually a better one         
+    # Override the model chosen during routing with the stronger answer model.
     kwargs['model'] = model
     # Return the kwargs and total_tokens for further processing
     return kwargs, total_tokens
 
 # --- Notebook code cell 121 ---
+# Standard answer path: full router prompt and metadata-filtered product pipeline.
 kwargs, total_tokens = answer_query("Give me three examples of blue t-shirts available on your catalogue.", simplified = False)
 
 # --- Notebook code cell 122 ---
+# Execute the final answer LLM call and print the response text.
 result = generate_with_single_input(**kwargs)
 print(result['choices'][0]['message']['content'])
 
 # --- Notebook code cell 123 ---
 # To get the total tokens for the call, we must sum the total_tokens to get the kwargs dictionary + total tokens from the LLM call
+# Compare standard total cost: accumulated tool tokens + final answer tokens.
 total_tokens +  result['usage']['total_tokens']
 
 # --- Notebook code cell 124 ---
+# Same query through the simplified paths for routing and retrieval.
 kwargs, total_tokens = answer_query("Give me three examples of blue t-shirts available on your catalogue.", simplified = True)
 
 # --- Notebook code cell 125 ---
+# Call the final model with simplified kwargs and print the answer.
 result = generate_with_single_input(**kwargs)
 print(result['choices'][0]['message']['content'])
 
 # --- Notebook code cell 126 ---
+# Compare simplified total cost against the standard run above.
 total_tokens +  result['usage']['total_tokens']
 
 # ---------------------------------------------------------------------------
@@ -1267,6 +1442,10 @@ total_tokens +  result['usage']['total_tokens']
 # ---------------------------------------------------------------------------
 # Exercise 5 - Logging interactions for monitoring and debugging
 # ---------------------------------------------------------------------------
+# Logging callback passed to ChatBot/ChatWidget. Given one turn's query,
+# routing/retrieval kwargs, pre-answer token total, final result dict, and the
+# DataFrame, it appends a row with query, answer text, the sum of tool tokens
+# plus final-call tokens, and kwargs. Returning None matches the grader.
 def generate_log(query, kwargs, total_tokens, result, logging_dataset):
     """Append one query interaction to the logging DataFrame.
 
@@ -1274,6 +1453,7 @@ def generate_log(query, kwargs, total_tokens, result, logging_dataset):
     (total_tokens) plus the tokens reported by the final LLM call
     (result["total_tokens"]). Returns None.
     """
+    # Use current row count as the next positional index so rows append in order.
     next_index = len(logging_dataset)
     logging_dataset.loc[next_index] = {
         "query": query,
@@ -1285,19 +1465,26 @@ def generate_log(query, kwargs, total_tokens, result, logging_dataset):
 
 
 # The course tests log one synthetic interaction.
+# Grader checks return None, query logged, and summed token count.
 unittests.test_generate_log(generate_log)
 
 # Access logs with chat_widget_standard.chat_bot.logging_dataset
 
 
 # --- Notebook code cell 128 ---
+# Standard chat widget: generator lambda calls answer_query with simplified=False
+# (full pipeline); generate_log appends each turn to its logging_dataset.
 chat_widget_standard = ChatWidget(generator_function = lambda x: answer_query(x, simplified = False), tracer = tracer, logging_function=generate_log)
 
 # --- Notebook code cell 130 ---
+# Print Phoenix UI link so traces from widget conversations can be inspected.
 make_url()
 
 # --- Notebook code cell 132 ---
+# Simplified chat widget: same UI but lambda forces simplified=True for routing
+# and retrieval; it has its own logging_dataset via generate_log.
 chat_widget_simplified = ChatWidget(generator_function = lambda x: answer_query(x, simplified = True), tracer = tracer, logging_function=generate_log)
 
 # --- Notebook code cell 133 ---
+# Print the Phoenix UI link again.
 make_url()

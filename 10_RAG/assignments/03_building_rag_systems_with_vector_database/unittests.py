@@ -9,6 +9,12 @@ import numpy as np
 
 
 
+# Grading helpers for Assignment 3. Each test_* function receives a learner's
+# retriever function and the live Weaviate client, builds test_case objects
+# describing expectations, and calls print_feedback to display pass/fail results.
+# The lesson calls these after defining each graded function.
+# check_object compares a substring-style assertion: the object dict must have
+# the requested property and that property's text must contain reference_val.
 def check_object(obj, prop, reference_val, index, function_name ):
     if prop not in obj.keys():
         return (False, f"{prop} not in object. Review the output of {function_name} or double check if you loaded the correct collection.")
@@ -17,6 +23,10 @@ def check_object(obj, prop, reference_val, index, function_name ):
     return (True, "")
 
 
+# test_filter_by_metadata verifies filter_by_metadata on two property/value sets.
+# It checks the learner passed a function, runs the function without exceptions,
+# verifies the returned list length matches limit, and confirms each returned
+# properties dict contains the requested filter value in the expected property.
 def test_filter_by_metadata(learner_func, client):
     def g():
         cases = []
@@ -66,6 +76,8 @@ def test_filter_by_metadata(learner_func, client):
     print_feedback(cases) 
 
 
+# check_object_equal is the exact-match variant used by the retrieval tests:
+# the object must have the property and its value must equal reference_val.
 def check_object_equal(obj, prop, reference_val, index, function_name ):
     if prop not in obj.keys():
         return (False, f"{prop} not in object. Review the output of {function_name} or double check if you loaded the correct collection.")
@@ -74,6 +86,10 @@ def check_object_equal(obj, prop, reference_val, index, function_name ):
     return (True, "")
 
 
+# test_semantic_search_retrieve checks semantic_search_retrieve against two
+# fixed queries and expected result titles for the bbc_collection. It verifies
+# the function type, that top_k results come back, and that the returned titles
+# match the expected titles.
 def test_semantic_search_retrieve(learner_func, client):
     def g():
         cases = []
@@ -125,6 +141,8 @@ def test_semantic_search_retrieve(learner_func, client):
     cases = g()
     print_feedback(cases) 
     
+# test_bm25_retrieve repeats the same shape of checks for keyword BM25 search,
+# using expected titles from the BBC collection for its two test queries.
 def test_bm25_retrieve(learner_func, client):
     def g():
         cases = []
@@ -177,6 +195,9 @@ def test_bm25_retrieve(learner_func, client):
     print_feedback(cases) 
 
 
+# test_hybrid_retrieve checks the hybrid retriever against fixed queries and
+# expected titles. It pairs each returned properties dict with the expected
+# title in order using zip, and checks result count and title values.
 def test_hybrid_retrieve(learner_func, client):
     def g():
         cases = []
@@ -229,6 +250,10 @@ def test_hybrid_retrieve(learner_func, client):
     print_feedback(cases) 
 
 
+# test_semantic_search_with_reranking checks the reranking retriever with a fixed
+# query, rerank query, property, and top_k. It extracts the returned titles and
+# requires both the expected count and the exact expected title order, showing
+# that the reranker changed the ranking as expected.
 def test_semantic_search_with_reranking(learner_func, client):
     def g():
         cases = []

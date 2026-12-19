@@ -1,3 +1,7 @@
+# The utils package re-exports everything the lessons import as
+# `from utils import ...`. The functions and chatbot classes live in
+# utils/utils.py; this file makes them available at the package level so the
+# lesson files do not need to know the inner module name.
 from utils.utils import (
     ChatBot,
     ChatWidget,
@@ -18,6 +22,8 @@ from utils.utils import (
     suppress_subprocess_output,
 )
 
+# __all__ lists the public names exported by `from utils import *` and documents
+# the shared helper surface used across the RAG lessons.
 __all__ = [
     "ChatBot",
     "ChatWidget",

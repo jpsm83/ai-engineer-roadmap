@@ -6,3 +6,6 @@ openai==3.66.0
 python-dotenv==1.2.4
 numpy==2.5.5
 tqdm==4.70.2
+umap-learn==0.6.0
+matplotlib==3.11.2
+torch==2.16.0

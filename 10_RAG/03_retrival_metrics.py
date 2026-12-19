@@ -8,6 +8,9 @@ raise SystemExit(
     "See the comments in 03_retrival_metrics.py to enable them."
 )
 
+# fetch_20newsgroups downloads the labeled news corpus (a dict-like bunch with
+# .data documents and integer .target labels). target_names maps those label
+# numbers to readable category names such as "sci.space".
 import pandas as pd
 from sentence_transformers import SentenceTransformer
 from sklearn.datasets import fetch_20newsgroups
@@ -16,6 +19,8 @@ import joblib
 import os
 
 
+# Load the 20 Newsgroups dataset and put its text and labels in a DataFrame so
+# rows can be indexed later with df.iloc[...].
 # Load the 20 Newsgroups dataset
 newsgroups_train = fetch_20newsgroups(subset='train', shuffle=True, random_state=42)
 
@@ -45,6 +50,9 @@ print(f"TEXT:\n\t{df['text'][0]}\nCATEGORY:\n\t{newsgroups_train.target_names[df
 # else:
 #     model = SentenceTransformer(model_name)
 
+# The cached embeddings file holds one vector per dataset row, in the same
+# order as df. If it is absent, encode every document with the model and save
+# the array so later runs (and the retrieval comparison below) can reuse it.
 embeddings_path = os.path.join(os.path.dirname(__file__), "embeddings.joblib")
 if os.path.exists(embeddings_path):
     embedding_vectors = joblib.load(embeddings_path)
@@ -56,6 +64,8 @@ print(len(embedding_vectors))
 print(embedding_vectors[0].shape)
 
 
+# Normalize the query text before encoding it; the dataset documents are
+# already clean strings, so only the query goes through this step.
 def preprocess_text(text):
     """
     Preprocess the text data by removing leading and trailing whitespace.
@@ -64,6 +74,8 @@ def preprocess_text(text):
     return text
 
 
+# Same cosine helper as the embeddings lab: compare one query vector with one
+# document vector and return a list containing that score (hence [0] later).
 def cosine_similarity(v1, array_of_vectors):
     """
     Compute the cosine similarity between a vector and an array of vectors.
@@ -93,6 +105,8 @@ def cosine_similarity(v1, array_of_vectors):
     return similarities
 
 
+# Turn a score list into the indices of its k largest values. enumerate keeps
+# the original position, which is the row index in df and embedding_vectors.
 def top_k_greatest_indices(lst, k):
     """
     Get the indices of the top k greatest items in a list.
@@ -110,6 +124,8 @@ def top_k_greatest_indices(lst, k):
     return top_k_indices
 
 
+# Retrieval demo: encode the query, score it against every stored document
+# embedding, pick the top_k indices, and print the matching rows from df.
 def retrieve_documents(query, embeddings, model, top_k=5):
     """
     Retrieve the top-k most similar documents to a given query based on cosine similarity.
@@ -137,10 +153,15 @@ def retrieve_documents(query, embeddings, model, top_k=5):
         print("\n\n")
 
 
+# Run the retrieval loop once to inspect its ranked output before measuring
+# how often the retrieved categories match a desired category.
 example_query = "space exploration"
 retrieve_documents(example_query, embedding_vectors, model, top_k=3)
 
 
+# Precision is true positives divided by everything retrieved as relevant;
+# recall is true positives divided by everything that should have been relevant.
+# Both return 0.0 instead of dividing by zero on an empty denominator.
 def precision(tp, tn, fp, fn):
     """
     Calculate the precision of a binary classification model.
@@ -167,7 +188,8 @@ def recall(tp, tn, fp, fn):
     return tp / (tp + fn)
 
 
-# test queries with their corresponding desired categories
+# Evaluation queries each carry the category a relevant document should have.
+# test_queries with their corresponding desired categories
 test_queries = [
     {"query": "advancements in space exploration technology", "desired_category": "sci.space"},
     {"query": "real-time rendering techniques in computer graphics", "desired_category": "comp.graphics"},
@@ -182,6 +204,11 @@ test_queries = [
 ]
 
 
+# For each query, retrieve the top_k documents and compare each one's dataset
+# category with desired_category. Hits in the top_k become true positives;
+# everything else retrieved is a false positive. The false-negative line counts
+# desired-category hits in the top_k and subtracts true positives, matching the
+# lesson's simplified setup. Returns one {query, precision, recall} dict per query.
 def compute_metrics(queries, embeddings, model, top_k=5):
     """
     Compute precision and recall metrics for a list of queries against a dataset of document embeddings.
@@ -243,6 +270,7 @@ def compute_metrics(queries, embeddings, model, top_k=5):
     return results
 
 
+# Run the metric loop over all test queries and print each query's scores.
 results = compute_metrics(test_queries, embedding_vectors, model)
 
 print("Results:")

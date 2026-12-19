@@ -8,11 +8,17 @@ raise SystemExit(
     "See the comments in 02_vector_embeddings_rag.py to enable it."
 )
 
+# numpy handles the vector math; SentenceTransformer turns each string into a
+# fixed-length numeric vector whose direction represents meaning.
 import numpy as np
 import os
 from sentence_transformers import SentenceTransformer
 
 
+# Cosine similarity compares the directions of two vectors: 1 means they point
+# the same way, and 0 means they are perpendicular. The helper accepts either a
+# single vector or a list/array of vectors for the second argument and always
+# returns a plain list of floats, one score per compared vector.
 def cosine_similarity(v1, array_of_vectors):
     """
     Compute the cosine similarity between a vector and an array of vectors.
@@ -48,6 +54,9 @@ def cosine_similarity(v1, array_of_vectors):
     return [float(x) for x in similarities]
 
 
+# Euclidean distance measures the straight-line gap between two vectors, so
+# smaller values mean closer vectors. It uses the same input/output convention
+# as cosine_similarity above, but the vectors must have the same dimensions.
 def euclidean_distance(v1, array_of_vectors):
     """
     Compute the Euclidean distance between a vector and an array of vectors.
@@ -81,7 +90,9 @@ def euclidean_distance(v1, array_of_vectors):
     return [float(x) for x in distances]
 
 
-# Example
+# Example: compare two individual 2-D vectors, then compare v1 against a list
+# of two vectors. The 1-D input is wrapped into a list inside each helper, so
+# every result is a list even when only one comparison was made.
 v1 = [1, 2]
 v2 = [1, 1]
 array_v = [[3, 2], [5, 6]]
@@ -106,10 +117,18 @@ print(f"Euclidean Distances between v1 and array_v: {euclidean_v1_array_v}")
 # else:
 #     model = SentenceTransformer(model_name)
 
+# Encoding text with the model returns a numpy vector (shape (768,) for one
+# string, or (number_of_strings, 768) for a list). The commented block above
+# would define `model`; the study-copy guard at the top stops the file first.
 # To get a string embedded, just pass it to the model.
 res = model.encode("RAG is awesome")
 print(res.shape)
 
+# Encode several words in one call. vectorized_words[i] is the vector for
+# words[i], and each demo loop below compares the word "apple" with every word
+# in the list. The helpers return a list, hence the [0] when reading the score
+# for one pair: high cosine similarity and low Euclidean distance both mean
+# the vectors are close.
 words = ['apple', 'car', 'fruit', 'automobile', 'love', 'sentiment']
 vectorized_words = model.encode(words)
 word = 'apple'
@@ -125,6 +144,11 @@ for i, w in enumerate(words):
     print(f"\t{w}:\t\tEuclidean Distance: {euclidean_distance(vectorized_word, vectorized_words[i])[0]:.4f}")
 
 
+# retrieve_relevant is the first retrieval loop: encode the query and every
+# document, score each document against the query with the chosen metric, then
+# pair document text with its score and sort. Cosine returns it best-first
+# (descending); Euclidean returns nearest-first (ascending). The result is a
+# list of (document, score) tuples that the caller prints or inspects.
 def retrieve_relevant(query, documents, metric='cosine_similarity'):
     """
     Retrieves and ranks documents based on their similarity to a given query using the specified metric.
@@ -159,6 +183,9 @@ def retrieve_relevant(query, documents, metric='cosine_similarity'):
     return vals
 
 
+# Demo corpus and query for retrieve_relevant. Each print shows the documents
+# ordered by the selected metric; the Asian destination should rank above the
+# other places when the embeddings capture the query's meaning.
 documents = [
     "Mt. Fuji is a breathtaking place to explore during autumn.",
     "Santorini offers stunning views to admire during spring.",

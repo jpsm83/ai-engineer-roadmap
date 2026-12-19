@@ -20,6 +20,8 @@ commented blocks in this file to enable labs 04, 05, the module 4 chatbot
 assignment, and section 4 of the tracing lab.
 """
 
+# Flask serves the HTTP contract Weaviate calls; utils loads the embedding
+# model and embeds text for the /vectors route.
 import json
 import logging
 import os
@@ -32,6 +34,9 @@ from flask import Flask, jsonify, request
 
 from utils import generate_embedding, get_embedding_model
 
+# Model names and the listen address can be overridden with environment
+# variables. APP_ID is returned by /meta so callers can tell this app apart
+# from some other process occupying the same port.
 EMBEDDING_MODEL_NAME = os.environ.get(
     "EMBEDDING_MODEL_NAME", "BAAI/bge-base-en-v1.5"
 )
@@ -43,12 +48,19 @@ HOST = os.environ.get("FLASK_HOST", "127.0.0.1")
 PORT = int(os.environ.get("FLASK_PORT", "5000"))
 APP_ID = "rag-course-flask-app"
 
+# One Flask app instance; quiet Werkzeug request logging so lab output stays
+# readable. The lock around reranker.predict prevents concurrent requests
+# from sharing the model at once.
 app = Flask(__name__)
 logging.getLogger("werkzeug").setLevel(logging.ERROR)
 
 _reranker_lock = threading.Lock()
 
 
+# Resolve the cross-encoder reranker in priority order: explicit model path,
+# a local <MODELS>/<model> directory, a cache folder from MODEL_M3, or the
+# default Hugging Face cache. Returns a CrossEncoder whose predict() takes
+# [query, document] pairs and returns relevance scores.
 def _load_reranker():
     """Load the cross-encoder, honouring a local model/cache path if present."""
     from sentence_transformers import CrossEncoder
@@ -70,12 +82,17 @@ def _load_reranker():
     return CrossEncoder(RERANKER_MODEL_NAME)
 
 
+# model.predict may return a scalar, a 1-element array/list, or a numpy
+# scalar. Normalize all of those to one Python float for JSON.
 def _as_float(score):
     if isinstance(score, (list, tuple)):
         score = score[0]
     return float(score)
 
 
+# Weaviate may POST JSON without a Content-Type header, so force parsing and
+# fall back to reading the raw body as JSON if request.get_json() found
+# nothing. Returns a dict (empty if the body is empty).
 def _payload():
     """Read JSON even when the client (Weaviate) sends no Content-Type."""
     data = request.get_json(force=True, silent=True)
@@ -95,16 +112,23 @@ def _payload():
 # embedding_model = get_embedding_model()
 # reranker = _load_reranker()
 
+# In the enabled version these two names hold the loaded embedding and
+# reranker models; in the study copy they stay None so the routes below can
+# reply 503 without downloading anything.
 embedding_model = None
 reranker = None
 
 
+# Health endpoints Weaviate polls before sending vector/rerank requests. An
+# empty body with status 204 means ready and alive.
 @app.route("/.well-known/ready", methods=["GET"])
 @app.route("/.well-known/live", methods=["GET"])
 def readiness_check():
     return "", 204
 
 
+# /meta describes the inference contract to Weaviate: model names, module
+# type, and this app's id. Returns a JSON object.
 @app.route("/meta", methods=["GET"])
 def meta():
     return jsonify(
@@ -117,6 +141,10 @@ def meta():
     )
 
 
+# /vectors accepts {"text": "..."} and returns that text's embedding vector.
+# The response includes both "dim" and "dims" for older/newer Weaviate clients;
+# generate_embedding returns a plain list of floats. Errors return JSON messages
+# with 400 (missing text) or 500 (model failure).
 @app.route("/vectors", methods=["POST"])
 @app.route("/vectors/", methods=["POST"])
 def vectorize():
@@ -146,6 +174,11 @@ def vectorize():
         return jsonify({"error": str(exc)}), 500
 
 
+# /rerank scores each document against the query with the cross-encoder. The
+# modern contract sends {"query", "documents"} and receives a "scores" list of
+# {document, score}; an older contract sends {"query", "property"} and receives
+# one {query, property, score}. predict returns raw scores, normalized through
+# _as_float. The lock serializes model calls because one model instance is shared.
 @app.route("/rerank", methods=["POST"])
 def rerank():
     if reranker is None:
@@ -188,6 +221,10 @@ def rerank():
         return jsonify({"error": str(exc)}), 500
 
 
+# Port and process checks used before starting the background server.
+# _port_is_open tries a TCP connection; _is_our_server asks /meta whether the
+# process on the port is this app (ignoring environment HTTP proxies so the
+# check always hits localhost directly).
 def _port_is_open(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.settimeout(0.25)
@@ -207,10 +244,17 @@ def _is_our_server(port: int) -> bool:
         return False
 
 
+# Flask entry point run inside the background thread. Threaded mode lets
+# vector and rerank requests overlap; the reloader is off because this is an
+# imported helper, not a development server launched from the CLI.
 def _run():
     app.run(host=HOST, port=PORT, debug=False, use_reloader=False, threaded=True)
 
 
+# start_inference_server is the function an enabled flask_app.py calls at
+# import time. It returns immediately if this app is already answering, raises
+# if another process owns the port, otherwise starts a daemon thread and waits
+# up to timeout seconds for /meta to identify this app. Returns None on success.
 def start_inference_server(timeout: float = 30.0):
     """Start the server in a daemon thread if it is not already running."""
     if _is_our_server(PORT):

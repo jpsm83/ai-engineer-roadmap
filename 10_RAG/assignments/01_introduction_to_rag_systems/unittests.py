@@ -1,12 +1,19 @@
+# Grader for Assignment 1. Each test wraps its checks in an inner g() that
+# returns test_case objects, and print_feedback displays pass/fail details for
+# the learner's function. Imported and called by the lesson script.
 from dlai_grader.grading import test_case, print_feedback
 from types import FunctionType
 import pandas as pd
 from pathlib import Path
 
+# Load the same CSV rows the lesson uses as a list of dicts, so expected
+# keywords and document counts line up with the dataset.
 NEWS_DATA = pd.read_csv(
     Path(__file__).resolve().with_name("news_data_dedup.csv")
 ).to_dict(orient="records")
 
+# query_by_index is a reference version of the lesson's query_news: it walks
+# the supplied indices and collects the corresponding dataset rows.
 def query_by_index(list_of_indices, dataset):
     """
     Retrieves elements from a dataset based on specified indices.
@@ -24,21 +31,28 @@ def query_by_index(list_of_indices, dataset):
 
     return output
 
+# test_format_relevant_data runs the learner's formatter on four rows and
+# checks the lowercased output contains "title", "url", "published", and
+# "description", each appearing once per document.
 def test_format_relevant_data(learner_func):
     def g():
         func_name = learner_func.__name__
         cases = []
         t = test_case()
+        # First verify the argument is actually a function before calling it.
         if not isinstance(learner_func, FunctionType):
             t.failed = True
             t.msg = f"{func_name} has incorrect type"
             t.want = FunctionType
             t.got = type(learner_func)
             return [t]
+        # Use rows 5:9 so the expected keyword count is len(relevant_data).
         relevant_data = NEWS_DATA[5:9]
         res = learner_func(relevant_data).lower()
         necessary_keywords = ['title', 'url', 'published', 'description']
         
+        # For each required keyword, fail if it is missing and also check that
+        # it appears exactly once per formatted document.
         for keyword in necessary_keywords:
             t = test_case()
             if keyword not in res:
@@ -61,6 +75,9 @@ def test_format_relevant_data(learner_func):
     print_feedback(cases)
 
 
+# test_get_relevant_data calls the learner's function with a fixed query and
+# top_k=3, then verifies it returns a list of three row dicts whose GUIDs match
+# the three expected documents hard-coded below.
 def test_get_relevant_data(learner_func):
     def g():
         func_name = learner_func.__name__
@@ -76,6 +93,8 @@ def test_get_relevant_data(learner_func):
         t = test_case()
         query = "This is a test query"
         top_k = 3
+        # Hard-coded expected rows for this query and top_k; GUIDs identify
+        # which documents a correct retriever should return.
         result =[{'guid': 'e78d129bee161f6416d20ab0ae66f5a9',
   'title': 'UN human rights chief ‘horrified’ by reports of mass graves at Gaza hospitals',
   'description': 'Mass graves with hundreds of bodies have reportedly been uncovered at hospitals raided by Israeli troops Read Full Article at RT.com',
@@ -98,6 +117,8 @@ def test_get_relevant_data(learner_func):
   'published_at': '2024-04-26',
   'updated_at': '2024-04-26'}]
         guid_result = set([d['guid'] for d in result])
+        # Catch exceptions so a broken learner function becomes a failed test
+        # case instead of crashing the whole grader.
         try:
             output = learner_func(query, top_k = 3)
         except Exception as e:
@@ -106,6 +127,7 @@ def test_get_relevant_data(learner_func):
             t.got = f"Exception: {e}"
             return [t]
         t = test_case()
+        # Check the output container shape first: a list of exactly top_k rows.
         if not isinstance(output, list):
             t.failed = True
             t.msg = f"Incorrect output type"
@@ -121,6 +143,8 @@ def test_get_relevant_data(learner_func):
             t.got = len(output)
         cases.append(t)
         t = test_case()
+        # Compare GUID sets so row identity matters, not dict ordering; an
+        # exception extracting a guid is reported as a failure as well.
         try:
             output_guid = set([d['guid'] for d in output])
         except Exception as e:

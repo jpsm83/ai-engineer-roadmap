@@ -10,6 +10,9 @@
 # 1.1 Importing necessary libraries
 # ---------------------------------------------------------------------------
 
+# utils supplies the local helpers; the OpenTelemetry SDK records spans and
+# exports them. Resource names the service, TracerProvider owns the pipeline,
+# and the console exporter plus SimpleSpanProcessor print each finished span.
 import utils
 from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
@@ -51,6 +54,11 @@ tracer.__doc__, tracer.__dir__()
 # 2.1.1 A Toy Retrieve Function
 # ---------------------------------------------------------------------------
 
+# The first retrieve trace uses the plain OpenTelemetry API. Each span records
+# one operation; child spans created while another span is active nest under
+# it automatically. The input query and per-document attributes make the work
+# visible in the trace, and errors mark the span with ERROR status before
+# re-raising so the caller still sees the exception.
 def retrieve(query, fail=False):
     # Start a span to trace the retrieval process
     with tracer.start_as_current_span("retrieving_documents") as span:
@@ -85,6 +93,11 @@ def retrieve(query, fail=False):
 # The tracer is configured to show the span in the output
 retrieve("Test")
 
+# The rest of the toy RAG pipeline follows the same manual span pattern:
+# format_documents takes retrieved strings and returns one prompt-ready text
+# block, augment_prompt inserts query plus formatted docs into a prompt, and
+# generate returns the simulated answer. rag_pipeline calls all four steps
+# inside a parent span, so its child spans show up nested under it.
 # ---------------------------------------------------------------------------
 # 2.2 Traces
 # ---------------------------------------------------------------------------
@@ -167,10 +180,11 @@ def rag_pipeline(query, fail = False):
             # Reraise the exception for external handling
             raise
 
+# Run one successful trace to print its nested spans to the console.
 # Trace example 1
 response = rag_pipeline(query="This is a test query", fail = False)
 
-# Trace example 2
+# Trace example 2: the second path exercises the error status on the span.
 # The notebook cell raises ValueError on purpose so the error span is visible.
 # Caught here so the rest of the script can run.
 try:
@@ -182,6 +196,8 @@ except ValueError:
 # replace the current TracerProvider, so the lab restarts and re-imports.
 # This script keeps going and builds the next tracer from register().
 
+# Phoenix is a local trace UI. make_url prints where to open it, and
+# px.launch_app starts the server that receives and stores spans.
 # ---------------------------------------------------------------------------
 # 3 - Telemetry Using Phoenix
 # ---------------------------------------------------------------------------
@@ -199,6 +215,9 @@ px.launch_app()
 # 3.2 Preparing the telemetry
 # ---------------------------------------------------------------------------
 
+# phoenix.otel.register builds an OpenTelemetry TracerProvider already pointed
+# at the local Phoenix collector endpoint. Its get_tracer() gives the manual
+# tracer used by the functions below.
 from phoenix.otel import register
 from opentelemetry.trace import Status, StatusCode
 
@@ -218,6 +237,11 @@ tracer = tracer_provider_phoenix.get_tracer(__name__)
 # 3.3.1 Retrieve
 # ---------------------------------------------------------------------------
 
+# Rewrite of retrieve for Phoenix. It emits the same span, but with the
+# OpenInference span kind "retriever" so Phoenix can render it as a retrieval
+# step, and uses span.set_input for the query. The retrieval.documents.*
+# attributes are what Phoenix reads as the retrieved document list; the
+# function returns the same simulated list of document strings.
 def retrieve(query, fail=False):
     # Start a span to trace the retrieval process. Now we can pass a span kind: retriever
     with tracer.start_as_current_span(
@@ -254,6 +278,10 @@ def retrieve(query, fail=False):
         span.set_status(Status(StatusCode.OK))
         return retrieved_docs
 
+# The @tracer.chain decorator replaces the manual start_as_current_span calls
+# for these functions: each decorated call creates a span named after the
+# function, records inputs/outputs, and nests under its caller's span. The
+# functions keep the same input/output contracts as their section 2 versions.
 # ---------------------------------------------------------------------------
 # 3.4.1 The remaining RAG functions
 # ---------------------------------------------------------------------------
@@ -293,6 +321,9 @@ def rag_pipeline(query, fail = False):
 # 3.5 Using the UI to analyze the traces
 # ---------------------------------------------------------------------------
 
+# One successful and one failing call exercise the Phoenix trace paths; the
+# exception from the failing call is caught so the demo can continue. Then a
+# real-looking question produces another successful trace in the UI.
 response = rag_pipeline("This is a test query")
 try:
     response = rag_pipeline("This is a test query that failed", fail = True)
@@ -319,6 +350,10 @@ raise SystemExit(
     "to continue with the Weaviate tracing section."
 )
 
+# Section 4 swaps the simulated retriever for Weaviate and the simulated
+# generator for a real OpenAI-compatible call. Importing flask_app starts the
+# local embedding/reranker server, and importing weaviate_server starts the
+# embedded Weaviate instance those queries use.
 from phoenix.otel import register
 from opentelemetry.trace import Status, StatusCode
 import phoenix as px
@@ -327,6 +362,8 @@ import weaviate
 import utils
 import weaviate_server
 
+# The registered provider below starts exporting to Phoenix. launch_app starts
+# the UI session and make_url prints the link to open.
 utils.make_url()
 session = px.launch_app()
 
@@ -334,6 +371,10 @@ session = px.launch_app()
 # 4.1 Configuring the tracer
 # ---------------------------------------------------------------------------
 
+# Register a Phoenix tracer provider for the Weaviate pipeline.
+# auto_instrument=True wraps OpenAI client calls, so the LLM request in
+# query_openai is traced without manual span code; Weaviate retrieval still
+# needs the manual span below.
 from phoenix.otel import register
 phoenix_project_name = "example-rag-pipeline-with-weaviate"
 
@@ -344,6 +385,8 @@ tracer_provider_phoenix = register(project_name=phoenix_project_name, endpoint="
 # Retrieve a tracer for manual instrumentation
 tracer = tracer_provider_phoenix.get_tracer(__name__)
 
+# Connect to the embedded Weaviate started by weaviate_server.py, load the FAQ
+# records, and get the existing Faq collection that the retriever will query.
 # ---------------------------------------------------------------------------
 # 4.2 Preparing the Weaviate client and collection
 # ---------------------------------------------------------------------------
@@ -367,6 +410,11 @@ len(collection)
 # 4.3 The Retriever
 # ---------------------------------------------------------------------------
 
+# Weaviate retrieval wrapped in a manual Phoenix span. near_text embeds the
+# query and returns SearchResult with .objects; each object has .uuid,
+# .metadata, and .properties (including question/answer). Recording those
+# fields under retrieval.documents.i lets Phoenix display them as the
+# retrieved context for this trace.
 def retrieve(query_text, limit=5):
     # Start a span for the query
     with tracer.start_as_current_span(
@@ -390,6 +438,10 @@ def retrieve(query_text, limit=5):
 
         return results
 
+# These two @tracer.chain helpers turn the retriever's objects into the text
+# context in the prompt: format_context pulls question/answer pairs out of
+# results.objects, and create_prompt wraps the user query and context. The
+# decorators record both calls as spans nested under rag_pipeline.
 # Process and format the retrieved results
 @tracer.chain 
 def format_context(results):
@@ -434,6 +486,10 @@ llm_client = OpenAI(
     http_client=http_client, # ssl bypass to make it work via proxy calls, remove it if running with together.ai endpoint 
 )
 
+# query_openai sends the prompt as a system + user message pair to the
+# OpenAI-compatible endpoint and returns the assistant text from the first
+# choice. Because auto_instrument=True was set on the Phoenix provider above,
+# this call appears in the trace automatically; no manual span is added here.
 # There is no need to trace as the auto_instrument was set to true
 def query_openai(prompt):
     response = llm_client.chat.completions.create(
@@ -445,6 +501,9 @@ def query_openai(prompt):
     )
     return response.choices[0].message.content
 
+# The @tracer.chain decorator wraps this whole pipeline as a parent span. Its
+# steps pass one result into the next: query -> retrieve SearchResult ->
+# format_context text -> create_prompt string -> query_openai answer text.
 @tracer.chain
 def rag_pipeline(query):
     # Execute the query
@@ -459,11 +518,14 @@ def rag_pipeline(query):
 
     return final_answer
 
+# Two demo questions exercise the pipeline; each creates a trace tree you can
+# inspect in the Phoenix UI, and the printed response is the final answer text.
 response = rag_pipeline("Can I get a refund or exchange for another shirt?")
 print(response)
 
 response = rag_pipeline("What are your working hours?")
 print(response)
 
+# Print the Phoenix UI URL again for convenience after the pipeline runs.
 # Checkout the traces in the Phoenix UI!
 utils.make_url()

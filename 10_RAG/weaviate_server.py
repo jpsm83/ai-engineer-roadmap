@@ -1,3 +1,7 @@
+# Importing this module starts the embedded Weaviate instance used by section 4
+# of the tracing lab. utils.extract_ports parses a startup error when the
+# embedded process cannot bind its ports, and suppress_subprocess_output hides
+# the server's console noise.
 import weaviate
 from utils import extract_ports, suppress_subprocess_output
 
@@ -6,6 +10,11 @@ from utils import extract_ports, suppress_subprocess_output
 # The course lab stores the embedded database at
 # /home/jovyan/data/collections/collections_assignment_4/.
 # This relative path keeps it inside the local module folder.
+# The embedded instance is configured with the transformers vectorizer module
+# pointed at the Flask inference server on port 5000. If startup fails, the
+# exception text is searched for the HTTP/gRPC ports it wanted, and the client
+# connects to an already-running local instance on those ports (falling back
+# to 8079/50050). The resulting `client` is what the lesson imports later.
 with suppress_subprocess_output():
     try:
         client = weaviate.connect_to_embedded(
