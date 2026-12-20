@@ -1,0 +1,16 @@
+# Lessons 01-05: Normalizing the Content + Metadata Extraction and Chunking + Preprocessing PDFs and Images + Extracting Tables + Build Your Own RAG Bot
+# Versions updated to run on the local Python 3.14 environment.
+unstructured[html,pptx,epub,pdf,md]==0.27.40
+unstructured-client==0.47.0
+python-dotenv==1.2.4
+chromadb==1.5.9
+# Chroma 1.5.9's default ONNX embedder needs tokenizers < 1.0
+tokenizers==0.22.2
+roman==5.3.post0
+# Lesson 04: table extraction fallback + LangChain summarization
+pdfplumber==0.11.11
+lxml==6.2.1
+# Lesson 05: RAG bot vector store + legacy LangChain retrieval chains
+langchain-community==0.4.2
+langchain-classic==1.1.0
+langchain-openai==1.8.11
