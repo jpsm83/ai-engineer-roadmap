@@ -28,3 +28,14 @@ finetuning/lamini_docs_*_steps/
 /10_RAG/embeddings.joblib
 /10_RAG/assignments/**/.collections/
 /10_RAG/assignments/**/.models/
+
+# Generated artifacts from the on-device memory lessons (rebuildable)
+/14_building_ai_assistants_with_on-device_memory/mem_shard/
+/14_building_ai_assistants_with_on-device_memory/day_shard/
+/14_building_ai_assistants_with_on-device_memory/object_shard/
+/14_building_ai_assistants_with_on-device_memory/assistant_shard/
+/14_building_ai_assistants_with_on-device_memory/fixtures/
+/14_building_ai_assistants_with_on-device_memory/practice_lab_shard/
+/14_building_ai_assistants_with_on-device_memory/practice_lab_checks/
+/14_building_ai_assistants_with_on-device_memory/retrieved_photo.*
+/14_building_ai_assistants_with_on-device_memory/my_photos/
