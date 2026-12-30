@@ -315,7 +315,7 @@ Whiteboard "what happens between sending a prompt and receiving a token," includ
 - [x] ✅ `Advanced Retrieval for AI with Chroma` (Chroma) — 1h2m — reranking, query improvement, spotting bad retrieval.
 - [x] ✅ `Building and Evaluating Advanced RAG` (LlamaIndex / TruEra) — ~1h30m — retrieval + eval metrics.
 - [x] ✅ `Preprocessing Unstructured Data for LLM Applications` (Unstructured) — 1h22m — PDF/PPTX/HTML extraction.
-- [ ] ✅ `Building AI Assistants with On-Device Memory` (Qdrant) — 1h4m — vector memory.
+- [x] ✅ `Building AI Assistants with On-Device Memory` (Qdrant) — 1h4m — vector memory.
 - [ ] ✅ `Multi-vector Image Retrieval` (Qdrant) — 1h43m — multimodal retrieval (optional).
 
 **Shipping the RAG app (front-to-back bridge):**
