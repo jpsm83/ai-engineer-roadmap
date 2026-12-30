@@ -289,23 +289,23 @@ Whiteboard "what happens between sending a prompt and receiving a token," includ
 ### 🧠 Topic Checklist
 
 #### 4.1 Embeddings & Vector Search
-- [ ] Sentence & document embeddings (OpenAI embeddings, SBERT, Cohere, open models)
-- [ ] Vector databases: ChromaDB, Qdrant, Pinecone, pgvector (pick one to start)
-- [ ] KNN vs. ANN; what an index actually buys you
-- [ ] Distance metrics and normalization (cosine, dot product, Euclidean)
-- [ ] Embedding dimension, cost, and re-embedding strategy
-- [ ] Metadata filtering and hybrid (dense + keyword) search
-- [ ] FAISS basics (optional; useful for local experiments)
+- [x] Sentence & document embeddings (OpenAI embeddings, SBERT, Cohere, open models)
+- [x] Vector databases: ChromaDB, Qdrant, Pinecone, pgvector (pick one to start)
+- [x] KNN vs. ANN; what an index actually buys you
+- [x] Distance metrics and normalization (cosine, dot product, Euclidean)
+- [x] Embedding dimension, cost, and re-embedding strategy
+- [x] Metadata filtering and hybrid (dense + keyword) search
+- [x] FAISS basics (optional; useful for local experiments)
 
 #### 4.2 RAG Architecture
-- [ ] Full pipeline: ingest → parse → chunk → embed → store → retrieve → rerank → generate
-- [ ] Chunking strategies: fixed-size, semantic, recursive, structure-aware
-- [ ] Retrieval strategies: dense vs. sparse vs. hybrid
-- [ ] Reranking and contextual compression
-- [ ] Query transformation (rewriting, HyDE (hypothetical document embeddings), multi-query)
-- [ ] Citations & grounding; refusing when retrieval is empty
-- [ ] RAG evaluation: retrieval metrics + answer groundedness/faithfulness
-- [ ] Document Q&A and knowledge-grounded chatbots
+- [x] Full pipeline: ingest → parse → chunk → embed → store → retrieve → rerank → generate
+- [x] Chunking strategies: fixed-size, semantic, recursive, structure-aware
+- [x] Retrieval strategies: dense vs. sparse vs. hybrid
+- [x] Reranking and contextual compression
+- [x] Query transformation (rewriting, HyDE (hypothetical document embeddings), multi-query)
+- [x] Citations & grounding; refusing when retrieval is empty
+- [x] RAG evaluation: retrieval metrics + answer groundedness/faithfulness
+- [x] Document Q&A and knowledge-grounded chatbots
 
 **Skip:** Word2Vec, GloVe, FastText, classical NLP preprocessing pipelines. They are historically important and practically irrelevant to your stack.
 
@@ -316,7 +316,7 @@ Whiteboard "what happens between sending a prompt and receiving a token," includ
 - [x] ✅ `Building and Evaluating Advanced RAG` (LlamaIndex / TruEra) — ~1h30m — retrieval + eval metrics.
 - [x] ✅ `Preprocessing Unstructured Data for LLM Applications` (Unstructured) — 1h22m — PDF/PPTX/HTML extraction.
 - [x] ✅ `Building AI Assistants with On-Device Memory` (Qdrant) — 1h4m — vector memory.
-- [ ] ✅ `Multi-vector Image Retrieval` (Qdrant) — 1h43m — multimodal retrieval (optional).
+- [x] ✅ `Multi-vector Image Retrieval` (Qdrant) — 1h43m — multimodal retrieval (optional).
 
 **Shipping the RAG app (front-to-back bridge):**
 - [ ] 💳 `Fast Prototyping of GenAI Apps with Streamlit` (Snowflake) — 9h21m — or build the UI yourself with the Vercel AI SDK (preferred for your goal).
