@@ -18,6 +18,8 @@ from IPython.display import HTML
 from PIL import Image
 
 
+# show_html writes an IPython HTML object to a temp file and opens it in the
+# browser, standing in for notebook display when run as a plain script.
 def show_html(html: HTML) -> None:
     """Show an IPython HTML object when running as a plain Python script."""
     with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as f:
@@ -30,6 +32,9 @@ def show_html(html: HTML) -> None:
 # Helper functions from helper.py (needed for local execution)
 # ---------------------------------------------------------------------------
 
+# visualize_image_patches overlays ColPali's patch grid on an image. It asks the
+# processor how many patches the image becomes, then draws grid lines so you can
+# see which region each token embedding corresponds to.
 def visualize_image_patches(
     image: Image.Image,
     processor,
@@ -150,6 +155,9 @@ def visualize_image_patches(
 
     return fig
 
+# display_search_results turns Qdrant search points into an HTML page of images.
+# Each point's payload supplies the page image path, and its score is shown as a
+# caption; images are inlined as base64 so the browser can render them directly.
 def display_search_results(
     results: list,
     layout: str = "vertical",
@@ -250,6 +258,11 @@ def display_search_results(
 
     return HTML(html_content)
 
+# load_or_compute_attention_embeddings returns a DataFrame of page paths and
+# their [n_patches, dim] image-token embeddings. With load_precomputed=True it
+# reads the cached parquet file; otherwise it runs the model over every PNG in
+# the paper folder, keeps only the image-token rows via get_image_mask, and
+# writes the cache for later runs.
 def load_or_compute_attention_embeddings(
     load_precomputed: bool = True,
     model_name: str = None,
@@ -398,6 +411,8 @@ def load_or_compute_attention_embeddings(
 
     return embeddings_df
 
+# pil_image_to_base64 encodes a PIL image to a base64 string in memory so
+# display_search_results can embed it in an <img> tag without temp files.
 def pil_image_to_base64(image: Image.Image, format: str = "PNG") -> str:
     """
     Convert a PIL Image to base64-encoded string.
@@ -440,6 +455,10 @@ pio.renderers.default = "browser"
 #### Loading the ColPali Model
 
 # Expect this cell may take several minutes to finish
+# Load whichever ColPali family model fits the machine: full ColPali on CUDA,
+# CPU-friendly ColSMOL otherwise. The processor turns images/queries into model
+# inputs; the model maps them to per-patch/per-token vectors (the output of
+# model(...) is the multivector, and model.dim is the width of each vector).
 import torch
 
 is_cuda_available = torch.cuda.is_available()
@@ -468,6 +487,8 @@ print(model_name)
 
 #### Loading a Sample Image and Splitting It Into Patches
 
+# Open one page image to work with. The notebook inline image is followed by a
+# browser fallback for plain-script execution.
 from IPython.display import Image as JupyterImage
 
 JupyterImage(
@@ -489,6 +510,8 @@ image = Image.open(
 print(image.size)
 
 # Local adaptation: visualize_image_patches is defined above (from helper.py)
+# Overlay the patch grid on the page so you can see what the model treats as
+# one visual token region.
 fig = visualize_image_patches(
     image,
     processor,
@@ -499,6 +522,8 @@ fig.show()
 
 #### Exploring ColPali Tokenization
 
+# process_images pads and normalizes the image into model inputs. The tokenized
+# sequence mixes text tokens and image patch tokens; decode it to see the shape.
 batch_images = processor.process_images([image]).to(model.device)
 print(batch_images.data.keys())
 
@@ -509,6 +534,8 @@ print(decoded_tokens[:50], "...", decoded_tokens[:-50])
 
 #### Exploring Dimensionality of ColPali Document Vectors
 
+# Run the model on the page to get one vector per input token. The mask below
+# selects only the image-patch rows, which are the document vectors we store.
 with torch.no_grad():
     image_embeddings = model(**batch_images)
 
@@ -520,6 +547,8 @@ print(masked_image_embeddings.shape)
 
 #### Exploring Dimensionality of ColPali Query Vectors
 
+# Encode a query the same way: process_queries adds the query template/marker,
+# and the model returns one vector per query token for MaxSim against patches.
 query = "How does a single transformer layer look like?"
 
 batch_queries = processor.process_queries([query]).to(model.device)
@@ -528,6 +557,8 @@ with torch.no_grad():
 print(query_embeddings.shape)
 
 # Remove the padding tokens and the query augmentation tokens
+# ColPali pads/augments queries, so strip those before retokenizing to get the
+# clean word-like tokens whose indices match the query embeddings.
 query_content = processor.decode(batch_queries.input_ids[0])
 
 query_content = query_content.replace(processor.tokenizer.pad_token, "")
@@ -556,6 +587,9 @@ image_mask = processor.get_image_mask(batch_images)
 
 #### Generating a Similarity Map for Document Page and a Query Token
 
+# get_similarity_maps_from_embeddings scores every query token against the image
+# patches and reshapes each token's scores back onto the page grid. n_patches
+# tells it the grid shape; image_mask removes non-image rows from the embeddings.
 from colpali_engine.interpretability import (
     get_similarity_maps_from_embeddings,
 )
@@ -574,8 +608,11 @@ target_token_idx = next(
     idx for idx, val in enumerate(query_tokens) if "layer" in val
 )
 
+# Pick the map for that single query token on the first (only) image.
 layer_similarity_mask = similarity_maps[0][target_token_idx]
 
+# plot_similarity_map overlays the token-to-patch scores as a heatmap on the
+# page, showing which regions the model matched for "layer".
 from colpali_engine.interpretability import plot_similarity_map
 
 # Local adaptation: save the plot and open it, since a plain script has no
@@ -607,6 +644,9 @@ if client.collection_exists(collection_name):
     client.delete_collection(collection_name)
 
 # Create it with the target configuration
+# One named multivector space stores all page patch embeddings. DOT distance
+# with MAX_SIM runs the same per-query-token max-then-sum scoring as ColBERT;
+# model.dim is the width of each patch vector.
 client.create_collection(
     collection_name,
     vectors_config={
@@ -638,6 +678,8 @@ embeddings_df = load_or_compute_attention_embeddings(
 )
 
 # Upsert embeddings to Qdrant
+# Each row becomes one point: id is a fresh UUID, vector is the page's array of
+# patch embeddings, and payload keeps the file path used for display later.
 for _, row in tqdm(embeddings_df.iterrows()):
     client.upsert(
         collection_name,
@@ -657,6 +699,9 @@ for _, row in tqdm(embeddings_df.iterrows()):
 
 #### Performing Search with ColPali Vectors
 
+# search embeds a text query into query-token vectors and asks Qdrant to rank
+# pages by MAX_SIM. It returns the scored points (with payload) so callers can
+# show the pages and their scores.
 def search(query: str, limit: int = 3) -> list[models.ScoredPoint]:
     # Process the query
     batch_queries = processor.process_queries([query]).to(model.device)
@@ -673,6 +718,8 @@ def search(query: str, limit: int = 3) -> list[models.ScoredPoint]:
 # Local adaptation: display_search_results is defined above (from helper.py)
 # display_search_results returns IPython HTML, so show it
 # in the browser when running as a script.
+# Three demo searches exercise different parts of the paper: the model overview
+# diagram, the attention formula, and the results tables.
 results = search("model architecture")
 show_html(display_search_results(results, layout="horizontal"))
 

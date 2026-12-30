@@ -22,6 +22,10 @@ LOAD_PRECOMPUTED = True
 # helper.py from the locally generated attention-is-all-you-need embeddings
 # (created in lesson 2), so the tutorial code below can run unchanged.
 # ---------------------------------------------------------------------------
+# _ensure_local_course_data builds the parquet caches the tutorial expects from
+# the local attention paper embeddings if they are missing. It pads each page's
+# patch vectors into the full token layout, precomputes the pooling variants
+# with HierarchicalTokenPooler, and writes deterministic stand-in query vectors.
 def _ensure_local_course_data(processor):
     import numpy as np
     import pandas as pd
@@ -79,6 +83,8 @@ def _ensure_local_course_data(processor):
 
     pooler = HierarchicalTokenPooler()
 
+    # Same pooling helper as the tutorial below, used here to fill the cache's
+    # hierarchical_2x/4x columns by clustering the page's token vectors.
     def hierarchical_token_pooling(arr, pool_factor):
         arr_tensor = torch.from_numpy(arr[np.newaxis, :, :])
         pooled = pooler.pool_embeddings(arr_tensor, pool_factor=pool_factor)
@@ -123,6 +129,9 @@ def _ensure_local_course_data(processor):
 
 #### Loading ColPali
 
+# The processor handles image preprocessing, tokenization, and the image-token
+# mask. Only the processor is loaded here because embeddings are precomputed;
+# the model is not needed to run the optimizations demo.
 from colpali_engine.models import ColPaliProcessor
 
 model_name = "vidore/colpali-v1.3"
@@ -137,11 +146,15 @@ from helper import load_sample_image_embeddings
 
 # Load or compute image embeddings using helper function
 # that only loads a sample of data
+# images_df has one row per page with image_path and the full per-token
+# image_embedding; later optimizations all derive from this column.
 images_df = load_sample_image_embeddings(
     load_precomputed=LOAD_PRECOMPUTED,
 )
 
 # Display some random entries
+# Fixed random_state picks the same three pages every run so the plots below
+# stay comparable.
 sample_df = images_df.sample(n=3, random_state=42)
 print(sample_df)
 
@@ -150,6 +163,8 @@ print(sample_df)
 import matplotlib.pyplot as plt
 from PIL import Image
 
+# Show the three sampled pages so the embeddings can be tied back to real
+# document images.
 fig, axarr = plt.subplots(3, 1, figsize=(9, 16))
 for i, (_, row) in enumerate(sample_df.iterrows()):
     image = Image.open(row["image_path"])
@@ -165,9 +180,13 @@ print(images_df.sample(n=5))
 
 #### Performing Vector Quantization
 
+# Two small demonstrations of what the Qdrant quantization options do under the
+# hood: scalar quantization maps floats into a fixed number of buckets, and
+# binary quantization keeps only the sign of each component.
 import numpy as np
 
 # Perform bucketing
+# 256 bin edges span the value range; argmin finds the nearest bucket to 0.2.
 min_value, max_value = -0.8, 1.2
 value_space = np.linspace(min_value, max_value, 256)
 
@@ -176,12 +195,15 @@ target_value = 0.2
 bucket_index = np.argmin(np.abs(value_space - target_value))
 print(bucket_index)
 
+# Binary quantization: each component becomes 0 or 1 depending on its sign.
 simple_vector = 2 * np.random.random(16) - 1.0
 binary_vector = (simple_vector > 0).astype(int)
 print(simple_vector, "->", binary_vector)
 
 #### Displaying a Sample Image's Tokens and Embedding Vectors
 
+# Process one page to get its image mask, then select the stored embeddings for
+# only the image-patch tokens; those 1024 rows reshape into a 32x32x128 grid.
 image = Image.open(images_df["image_path"][0])
 batch_images = processor.process_images([image])
 print(processor.decode(batch_images.input_ids[0]))
@@ -193,6 +215,8 @@ patch_size = 32  # the default Colpali patch size
 model_dim = 128  # the default Colpali embedding size
 
 
+# embeddings_grid reshapes the flat list of patch vectors into (row, column,
+# dim) so pooling can average along the page's rows or columns.
 def embeddings_grid(image_embeddings: np.ndarray):
     """
     Reshape the image embeddings so we have a grid of patches
@@ -206,7 +230,9 @@ print(grid)
 
 #### Performing Row and Column Pooling
 
-
+# Simple pooling cuts the token count by averaging vectors: row_mean_pooling
+# averages each row of patches down to 32 vectors, column_mean_pooling averages
+# each column, trading spatial detail for much less memory.
 def row_mean_pooling(grid_embeddings: np.ndarray) -> np.ndarray:
     return grid_embeddings.mean(axis=1)
 
@@ -221,6 +247,10 @@ print(column_mean_pooling(grid))
 
 #### Performing Hierarchical Pooling
 
+# HierarchicalTokenPooler clusters similar token vectors and replaces each
+# cluster with one representative vector. pool_factor=2 or 4 means roughly that
+# much reduction in token count, preserving visual structure better than a
+# plain mean.
 from colpali_engine.compression.token_pooling import (
     HierarchicalTokenPooler,
 )
@@ -246,6 +276,8 @@ def hierarchical_token_pooling(
 
 
 # Demonstrate on a single example
+# Compare the token count before and after pooling; the reduced array is what
+# gets stored under the hierarchical_2x vector name below.
 example_embedding = images_df["image_embedding"][0]
 print(f"Original shape: {example_embedding.shape}")
 
@@ -261,6 +293,9 @@ from qdrant_client import QdrantClient, models
 
 collection_name = "colpali-optimizations"
 
+# One collection with a named vector space per optimization. Each has the same
+# 128-dim max-sim setup; the names must match the upsert keys and the
+# vector_names list used later to compare methods.
 # Connect to Qdrant
 # Local adaptation: the tutorial uses QdrantClient("http://localhost:6333", timeout=120).
 # ":memory:" runs Qdrant locally without needing a running server.
@@ -270,6 +305,9 @@ client = QdrantClient(":memory:", timeout=120)
 if client.collection_exists(collection_name):
     client.delete_collection(collection_name)
 
+# create_collection only defines the spaces; data arrives in the upsert loop.
+# scalar_quantized and binary_quantized store the same original vectors but ask
+# Qdrant to compress them on disk, while the pooled spaces store fewer vectors.
 print(
     client.create_collection(
         collection_name,
@@ -364,6 +402,8 @@ allowed_docs = ("attention-is-all-you-need",)
 # Use the generator to load optimized embeddings efficiently
 # Set load_precomputed=False the first time to compute and save optimizations
 # Set load_precomputed=True to load from saved files (much faster!)
+# Each yielded pair is one page path plus a dict holding every vector variant
+# (original, quantized sources, pooled), all produced from the same embeddings.
 for i, (image_path, vectors) in enumerate(
     tqdm(
         yield_optimized_embeddings(load_precomputed=LOAD_PRECOMPUTED, 
@@ -400,6 +440,8 @@ for i, (image_path, vectors) in enumerate(
 from helper import load_or_compute_query_embeddings
 
 # Load or compute query embeddings using helper function
+# One query multivector per query string; these are the inputs the comparison
+# function sends against every named vector space.
 queries_df = load_or_compute_query_embeddings(
     load_precomputed=LOAD_PRECOMPUTED,
 )
@@ -415,6 +457,8 @@ query_embeddings = queries_df["query_embedding"].tolist()
 print(queries_df)
 
 # Define all optimization methods to compare
+# Order is the display order in the comparison figure; the first entry is the
+# unoptimized baseline every other method is judged against.
 vector_names = [
     "original",  # Always first (baseline)
     "scalar_quantized",
@@ -430,6 +474,9 @@ vector_names = [
 from helper import compare_optimization_methods
 
 # Query 1: Coffee mug
+# compare_optimization_methods queries every vector name with the same
+# query_embedding and returns a figure showing which pages each method ranks,
+# so the three calls below exercise different query types.
 fig = compare_optimization_methods(
     query=queries[0],
     query_embedding=query_embeddings[0],

@@ -19,6 +19,10 @@ from IPython.display import HTML
 # ---------------------------------------------------------------------------
 
 
+# tokenize_late_interaction produces the token strings that line up row for row
+# with the vectors ColBERT returns. It inserts ColBERT's document/query marker
+# token after [CLS] and drops the model's skip-list tokens, so the printed token
+# list has the same length and order as the embedding array.
 def tokenize_late_interaction(
     model: LateInteractionTextEmbedding, text: str, is_doc: bool = True
 ) -> list[str]:
@@ -61,6 +65,8 @@ def tokenize_late_interaction(
     return [model.model.tokenizer.id_to_token(tid) for tid in filtered_ids]
 
 
+# _filter_tokens_and_matrix removes display-only tokens (such as padding) from
+# the matrix and from both token lists together, so rows and columns stay aligned.
 def _filter_tokens_and_matrix(
     similarity_matrix: np.ndarray,
     query_tokens: list[str],
@@ -78,6 +84,8 @@ def _filter_tokens_and_matrix(
     return filtered_query, filtered_doc, filtered_matrix
 
 
+# _make_labels_unique appends a position suffix to repeated tokens so the
+# heatmap can show the same word several times without collapsing axis labels.
 def _make_labels_unique(tokens: list[str]) -> list[str]:
     """Make token labels unique by appending position indices to duplicates.
 
@@ -109,6 +117,8 @@ def _make_labels_unique(tokens: list[str]) -> list[str]:
     return unique_labels
 
 
+# _create_maxsim_annotations builds the Plotly shapes (red boxes) and optional
+# value labels marking the best document token for each query token.
 def _create_maxsim_annotations(
     max_indices: np.ndarray, matrix_t: np.ndarray, show_values: bool
 ) -> tuple[list[dict], list[dict]]:
@@ -160,6 +170,9 @@ def _create_maxsim_annotations(
     return shapes, annotations
 
 
+# visualize_maxsim_matrix draws the query-token x document-token similarity
+# heatmap and outlines the per-query maxima. This is how the lesson makes late
+# interaction visible after the token vectors are computed.
 def visualize_maxsim_matrix(
     similarity_matrix: np.ndarray,
     query_tokens: list[str],
@@ -272,6 +285,8 @@ def visualize_maxsim_matrix(
     return heatmap_fig
 
 
+# _get_document_identifier gives each result a stable id for coloring and
+# duplicate detection, falling back to an MD5 hash of its text when no id exists.
 def _get_document_identifier(result: dict, field: str) -> str:
     """Extract a unique identifier for a document from a result."""
     # Try to use ID if available, otherwise hash the content
@@ -289,6 +304,8 @@ def _get_document_identifier(result: dict, field: str) -> str:
         return hashlib.md5(content.encode()).hexdigest()
 
 
+# _assign_document_colors maps each unique result id to one pastel color so the
+# same document gets the same background in both result columns.
 def _assign_document_colors(all_results: list[dict], field: str) -> dict[str, str]:
     """Assign unique pastel colors to each unique document."""
     # Pastel color palette for good readability
@@ -319,6 +336,8 @@ def _assign_document_colors(all_results: list[dict], field: str) -> dict[str, st
     return unique_docs
 
 
+# _highlight_query_words wraps query terms found in a result in a yellow <mark>
+# tag (case-insensitive), so a reader can spot lexical matches.
 def _highlight_query_words(text: str, query: str) -> str:
     """Highlight query words in text with case-insensitive matching."""
     if not query:
@@ -344,6 +363,9 @@ def _highlight_query_words(text: str, query: str) -> str:
     return highlighted
 
 
+# display_results_side_by_side renders two ranked result lists side by side in
+# HTML. It shares one color per document across columns and badges documents
+# that appear on both sides, which is how the ColBERT vs dense ranking is read.
 def display_results_side_by_side(
     left_results: list[dict],
     right_results: list[dict],
@@ -445,6 +467,8 @@ def display_results_side_by_side(
     return HTML(html_content)
 
 
+# show_html writes an IPython HTML object to a temp file and opens it in the
+# browser, standing in for notebook display when run as a plain script.
 def show_html(html: HTML) -> None:
     """Show an IPython HTML object when running as a plain Python script."""
     with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as f:
@@ -460,12 +484,18 @@ pio.renderers.default = "browser"
 # Load ColBERT
 from fastembed import LateInteractionTextEmbedding
 
+# Load ColBERT. LateInteractionTextEmbedding returns one vector per token
+# instead of one vector per text; embedding_size is the width of each token
+# vector, not the number of tokens.
 colbert_model = LateInteractionTextEmbedding(
     model_name="colbert-ir/colbertv2.0"
 )
 print(colbert_model.embedding_size)
 
 # Create, Tokenize, and Embed Document
+# One document walks through the first half of the pipeline: text -> tokens ->
+# token embeddings. The token list uses the model's own tokenizer so it matches
+# the rows of document_embeddings.
 document = """This study examines the environmental benefits of 
 electric bus fleets in three major metropolitan areas over a 
 two-year period. Our analysis shows that electric buses reduce 
@@ -479,10 +509,14 @@ print(document_tokens)
 
 print(len(document_tokens))
 
+# passage_embed returns one (n_doc_tokens, embedding_size) array per text;
+# next() pulls that single array out of the generator.
 document_embeddings = next(colbert_model.passage_embed([document]))
 print(document_embeddings)
 
 # Create, Tokenize, and Embed Query
+# Same idea for the query, but query_embed and is_doc=False use ColBERT's query
+# mode (query marker token), so each query token also gets its own vector.
 query = "advantages of EV cars"
 
 query_embeddings = next(colbert_model.query_embed([query]))
@@ -494,15 +528,21 @@ query_tokens = tokenize_late_interaction(
 print(query_tokens)
 
 # Calculate Similarity Matrix Between Query and Document
+# Dot every query-token vector against every document-token vector. The result
+# is (n_query_tokens, n_doc_tokens), feeding both MaxSim and the heatmap below.
 import numpy as np
 
 similarity_matrix = np.dot(query_embeddings, document_embeddings.T)
 print(similarity_matrix)
 
+# MaxSim: take the best document token for each query token, then sum those
+# best scores. That single number is ColBERT's relevance score for the pair.
 maxsim_score = similarity_matrix.max(axis=1).sum()
 print(maxsim_score)
 
 # Local adaptation: visualize_maxsim_matrix is defined above (from helper.py)
+# The figure filters padding and boxes each query token's best document token,
+# showing where the MaxSim sum above came from.
 fig = visualize_maxsim_matrix(
     similarity_matrix,
     query_tokens=query_tokens,
@@ -512,12 +552,17 @@ fig = visualize_maxsim_matrix(
 fig.show()
 
 # Importing Text Embedding Model
+# A standard dense model for contrast: it maps each whole text to a single
+# vector, unlike ColBERT's per-token vectors.
 from fastembed import TextEmbedding
 
 dense_model = TextEmbedding("BAAI/bge-small-en-v1.5")
 
 # Creating Collection in Qdrant
 # Keep the collection and vector name for easy reference
+# One collection stores both representations of each document as named
+# vectors. These names are keys that must be reused in the upsert and in the
+# query calls to select the right vector space.
 collection_name = "colbert-tests"
 dense_vector_name = "BAAI-bge-small-en-v1.5"
 colbert_vector_name = "colbert-ir-colbertv2.0"
@@ -529,6 +574,9 @@ from qdrant_client import QdrantClient, models
 # ":memory:" runs Qdrant locally without needing a running server.
 client = QdrantClient(":memory:")
 client.delete_collection(collection_name)
+# create_collection defines a dense space (one vector per document) and a
+# multivector space (one vector per token). The multivector uses DOT distance
+# with MAX_SIM so Qdrant computes the same max-then-sum score by hand above.
 client.create_collection(
     collection_name,
     vectors_config={
@@ -552,6 +600,8 @@ client.create_collection(
 )
 
 # Creating Documents and Adding to Qdrant Collection
+# A tiny corpus mixing Qdrant and SQL statements so semantic and lexical
+# differences show up in the comparison later.
 documents = [
     "Qdrant is a vector database designed for similarity search applications",
     "SQL databases use structured tables with predefined schemas for data storage",
@@ -565,6 +615,8 @@ documents = [
     "SQL databases struggle with high-dimensional embeddings unlike specialized vector stores",
 ]
 
+# upsert stores each document under one id with both vector types and keeps the
+# raw text in payload so the query helpers can return it for display.
 client.upsert(
     collection_name,
     points=[
@@ -588,6 +640,9 @@ client.upsert(
 import time
 
 
+# colbert_query embeds the query as a multivector and searches the ColBERT
+# vector space. It times embedding and search separately, then returns only
+# payloads (the document text), dropping scores for the side-by-side view.
 def colbert_query(q: str, limit: int = 5) -> list[dict]:
     start_time = time.monotonic()
     embedding = next(colbert_model.query_embed(q))
@@ -608,6 +663,8 @@ def colbert_query(q: str, limit: int = 5) -> list[dict]:
     return [point.payload for point in result.points]
 
 
+# dense_query is the same search through the single dense vector, giving a
+# baseline to compare ranking and latency against ColBERT.
 def dense_query(q: str, limit: int = 5) -> list[dict]:
     start_time = time.monotonic()
     embedding = next(dense_model.query_embed(q))
@@ -629,6 +686,8 @@ def dense_query(q: str, limit: int = 5) -> list[dict]:
 
 
 # Creating a Sample Query
+# Run one query through both pipelines. The same query string feeds both
+# helpers so the side-by-side view compares rankings on equal footing.
 query = "search performance in Qdrant"
 
 query_tokens = tokenize_late_interaction(
@@ -637,6 +696,8 @@ query_tokens = tokenize_late_interaction(
 print(query_tokens)
 
 # Comparing Results from ColBERT and Dense Query
+# Query both spaces and display the ranked lists; shared documents get the same
+# background color and a badge pointing at their counterpart in the other column.
 colbert_hits = colbert_query(query)
 dense_hits = dense_query(query)
 
@@ -652,6 +713,8 @@ show_html(
 )
 
 # Exploring ColBERT Scoring for Top Document Retrieved by ColBERT
+# Recompute the winning document's token-level matrix outside Qdrant to confirm
+# the stored MAX_SIM score corresponds to the visible MaxSim boxes.
 # Get the best match from the ColBERT results and tokenize it
 top_document = colbert_hits[0]["text"]
 top_document_tokens = tokenize_late_interaction(
@@ -659,6 +722,8 @@ top_document_tokens = tokenize_late_interaction(
 )
 
 # Calculate the ColBERT representation of the document and query
+# Rebundle the winning text and the query as token vectors, then rebuild the
+# same dot-product similarity matrix used earlier.
 top_document_vector = next(colbert_model.passage_embed([top_document]))
 query_vector = next(colbert_model.query_embed([query]))
 

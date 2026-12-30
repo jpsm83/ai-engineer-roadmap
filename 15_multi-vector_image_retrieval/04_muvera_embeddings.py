@@ -19,6 +19,9 @@ from PIL import Image
 # Helper functions from helper.py (needed for local execution)
 # ---------------------------------------------------------------------------
 
+# pdf_to_png_screenshots yields one PIL image per PDF page so the pages can be
+# fed to a vision model like ColPali. Conversion happens lazily as pages are
+# requested rather than rendering the whole PDF up front.
 def pdf_to_png_screenshots(pdf_path: str) -> Iterator[Image.Image]:
     """
     Convert PDF pages to PNG screenshots.
@@ -45,6 +48,8 @@ def pdf_to_png_screenshots(pdf_path: str) -> Iterator[Image.Image]:
     except Exception as e:
         raise Exception(f"Error processing PDF {pdf_path}: {str(e)}")
 
+# batched groups an iterable into lists of at most n items (the final list may be
+# shorter), used to embed images a few at a time without loading them all.
 def batched(iterable: Iterable[Any], n: int) -> Iterable[Any]:
     """
     Batch data into lists of length n. The last batch may be shorter.
@@ -65,6 +70,9 @@ def batched(iterable: Iterable[Any], n: int) -> Iterable[Any]:
     if batch:
         yield batch
 
+# load_or_compute_query_embeddings returns a DataFrame of the three demo
+# queries and their ColPali query-token embeddings. load_precomputed=True reads
+# the cached parquet file; False runs the ColPali model and writes the cache.
 def load_or_compute_query_embeddings(
     load_precomputed: bool = True,
     parquet_path: str = "ro_shared_data/pdfs/query-embeddings.parquet",
@@ -153,6 +161,9 @@ def load_or_compute_query_embeddings(
 
     return queries_df
 
+# load_sample_image_embeddings returns up to 100 page paths and their [tokens,
+# dim] ColPali embeddings. It prefers the cached first chunk file; otherwise it
+# renders PDF pages, embeds them in small batches, and writes a sample parquet.
 def load_sample_image_embeddings(
     load_precomputed: bool = True,
     parquet_path: str = "ro_shared_data/pdfs/colpali-embeddings.parquet",
@@ -332,6 +343,10 @@ def load_sample_image_embeddings(
 
     return images_df
 
+# yield_muvera_embeddings streams each stored page and yields its original
+# ColPali multivector alongside the MUVERA fixed-dimensional encoding (FDE)
+# computed on the fly. Streaming keeps only one parquet chunk in memory at a
+# time, which is how the upsert loop ingests many pages cheaply.
 def yield_muvera_embeddings(
     muvera,
     load_precomputed: bool = True,
@@ -427,6 +442,9 @@ def yield_muvera_embeddings(
             "existing ColPali embedding generation code."
         )
 
+# display_retrieved_documents stacks the retrieved page images vertically in a
+# Plotly figure, each titled with its retrieval score, so a reader can check
+# what a search actually returned.
 def display_retrieved_documents(
     results: list[tuple[str, float]],
     max_width: int = 350,
@@ -493,6 +511,10 @@ def display_retrieved_documents(
 
     return fig
 
+# compare_search_methods runs two search callables n_runs times each, reports
+# timing, speedup, and result-ID overlap (precision@limit), and shows both
+# result sets. Both callables must return (points, seconds), matching the
+# search_* helpers defined later in this script.
 def compare_search_methods(
     baseline_search_fn,
     comparison_search_fn,
@@ -641,6 +663,11 @@ pio.renderers.default = "browser"
 
 #### Loading MUVERA
 
+# Muvera compresses a variable-length multivector into one fixed-size vector
+# (FDE) so a normal HNSW index can approximate MaxSim. k_sim controls clustering,
+# dim_proj/number of projections control each projection's size, and r_reps
+# repeats the projection and concatenates. The output width is the product of
+# the projection settings, here 20480 for a 128-dim token space.
 from fastembed.postprocess.muvera import Muvera
 
 muvera = Muvera(
@@ -669,6 +696,8 @@ images_df = load_sample_image_embeddings(
     load_precomputed=LOAD_PRECOMPUTED,
 )
 
+# images_df holds the original ColPali token arrays; the next section derives
+# the compressed MUVERA vector for each page from them.
 print(f"Loaded {len(images_df)} document pages")
 print(images_df.head(3))
 
@@ -677,6 +706,8 @@ print(images_df.head(3))
 from tqdm import tqdm
 
 # Process all documents with MUVERA
+# process_document maps an (n_tokens, 128) array to one 1-D FDE vector, so the
+# per-page "muvera_embedding" column becomes a normal single dense vector.
 muvera_embeddings = []
 
 for _, row in tqdm(
@@ -709,6 +740,8 @@ print(queries)
 import numpy as np
 
 # Process queries with MUVERA
+# process_query encodes a query's token vectors into the same FDE space as
+# process_document, so a DOT-product search compares query and pages directly.
 muvera_query_embeddings = []
 
 for qe in query_embeddings:
@@ -735,6 +768,9 @@ if client.collection_exists(collection_name):
     client.delete_collection(collection_name)
 
 # Create collection with dual vectors
+# Each point stores both representations: the original per-token multivector
+# (exact MAX_SIM) and the single 20480-dim MUVERA FDE (fast HNSW search).
+# size 20480 is the MUVERA config's projection output width, not a token dim.
 client.create_collection(
     collection_name,
     vectors_config={
@@ -792,6 +828,7 @@ for i, (image_path, vectors) in enumerate(
         ],
     )
 
+# Wait for Qdrant to finish background indexing before timing searches.
 print(f"\nInserted {i+1} documents into {collection_name}")
 
 from time import sleep
@@ -810,6 +847,9 @@ print(f"Collection has indexed all the data points")
 import time
 
 
+# Both search helpers return (points, elapsed_seconds) so compare_search_methods
+# can time them. search_colpali uses the multivector space, search_muvera uses
+# the single-vector FDE space.
 def search_colpali(query_embedding, limit=5):
     """Search using original ColPali multivectors"""
     start = time.time()
@@ -841,6 +881,8 @@ def search_muvera(query_embedding, limit=5):
 #### Comparing ColPali and MUVERA Search Peformance
 
 # Local adaptation: compare_search_methods is defined above (from helper.py)
+# Run the same three queries through exact ColPali and MUVERA search; each call
+# prints timing and precision@5 and shows the retrieved page images.
 # Query 1: "coffee mug"
 query_idx = 0
 
@@ -913,6 +955,10 @@ print(f"Average precision@5: {avg_precision:.1%}")
 #### Comparing Two-Stage Retrieval and ColPali
 
 
+# two_stage_retrieval combines both vector spaces in one Qdrant request: the
+# inner prefetch uses fast MUVERA to gather a candidate pool, then the outer
+# query rescores those candidates with exact ColPali MAX_SIM. It targets high
+# recall at near-Dense speed instead of trading accuracy for speed.
 def two_stage_retrieval(query_colpali, query_muvera, limit=5):
     """
     Two-stage retrieval using prefetch:
@@ -946,6 +992,8 @@ def two_stage_retrieval(query_colpali, query_muvera, limit=5):
 
 
 # Test two-stage retrieval on first query
+# Compare the two-stage pipeline against the exact ColPali baseline on each of
+# the three queries, then average the precision results below.
 query_idx = 0
 print(f'Query: "{queries[query_idx]}"')
 print("=" * 60)
@@ -1012,6 +1060,7 @@ two_stage_result_q3 = compare_search_methods(
 )
 
 # Collect all two-stage results
+# Summarize average latency and average overlap with the exact ColPali ranking.
 two_stage_results = [
     two_stage_result_q1,
     two_stage_result_q2,

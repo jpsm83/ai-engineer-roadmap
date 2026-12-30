@@ -319,7 +319,7 @@ Whiteboard "what happens between sending a prompt and receiving a token," includ
 - [x] ✅ `Multi-vector Image Retrieval` (Qdrant) — 1h43m — multimodal retrieval (optional).
 
 **Shipping the RAG app (front-to-back bridge):**
-- [ ] 💳 `Fast Prototyping of GenAI Apps with Streamlit` (Snowflake) — 9h21m — or build the UI yourself with the Vercel AI SDK (preferred for your goal).
+- [x] 💳 `Fast Prototyping of GenAI Apps with Streamlit` (Snowflake) — 9h21m — or build the UI yourself with the Vercel AI SDK (preferred for your goal).
 
 ### 📚 Resource Hub (Phase 4)
 

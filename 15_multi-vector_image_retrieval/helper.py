@@ -10,6 +10,10 @@ from IPython.display import HTML
 import plotly.graph_objects as go
 
 
+# tokenize_late_interaction gives callers the token strings that align one-to-one
+# with the vectors from a late-interaction model (ColBERT). It inserts the
+# document/query marker token after [CLS] and drops skip-list tokens, so printed
+# tokens match the embedding rows.
 def tokenize_late_interaction(
     model: LateInteractionTextEmbedding, text: str, is_doc: bool = True
 ) -> list[str]:
@@ -52,6 +56,8 @@ def tokenize_late_interaction(
     return [model.model.tokenizer.id_to_token(tid) for tid in filtered_ids]
 
 
+# pdf_to_png_screenshots yields one PIL page image per PDF page for callers that
+# need to embed PDFs as images (ColPali-style). Pages render lazily as iterated.
 def pdf_to_png_screenshots(pdf_path: str) -> Iterator[Image.Image]:
     """
     Convert PDF pages to PNG screenshots.
@@ -79,6 +85,10 @@ def pdf_to_png_screenshots(pdf_path: str) -> Iterator[Image.Image]:
         raise Exception(f"Error processing PDF {pdf_path}: {str(e)}")
 
 
+# generate_diverse_vectors returns unit vectors whose cosine similarities to
+# the first vector span target_sim_range. Used in MUVERA visualization lessons to
+# synthesize vectors with known relationships; the Gram-Schmidt step builds each
+# new vector from a base-aligned part and an orthogonal part.
 def generate_diverse_vectors(
     n_vectors: int,
     n_dim: int,
@@ -132,6 +142,8 @@ def generate_diverse_vectors(
     return np.array(vectors)
 
 
+# _get_document_identifier gives each result a stable id (its id, or a hash of
+# the text field) so duplicate detection across result columns works.
 def _get_document_identifier(result: dict, field: str) -> str:
     """Extract a unique identifier for a document from a result."""
     # Try to use ID if available, otherwise hash the content
@@ -151,6 +163,8 @@ def _get_document_identifier(result: dict, field: str) -> str:
         return hashlib.md5(content.encode()).hexdigest()
 
 
+# _assign_document_colors maps each unique document id to one pastel color so
+# the same document is shaded identically wherever it appears.
 def _assign_document_colors(all_results: list[dict], field: str) -> dict[str, str]:
     """Assign unique pastel colors to each unique document."""
     # Pastel color palette for good readability
@@ -181,6 +195,8 @@ def _assign_document_colors(all_results: list[dict], field: str) -> dict[str, st
     return unique_docs
 
 
+# _highlight_query_words wraps occurrences of query words in a yellow <mark>
+# tag (case-insensitive) for the side-by-side result view.
 def _highlight_query_words(text: str, query: str) -> str:
     """Highlight query words in text with case-insensitive matching."""
     if not query:
@@ -208,6 +224,9 @@ def _highlight_query_words(text: str, query: str) -> str:
     return highlighted
 
 
+# display_results_side_by_side returns an HTML two-column view of two ranked
+# result lists. Shared documents get the same background and a badge pointing
+# to their position in the other column, for comparing retrievers.
 def display_results_side_by_side(
     left_results: list[dict],
     right_results: list[dict],
@@ -309,6 +328,8 @@ def display_results_side_by_side(
     return HTML(html_content)
 
 
+# batched yields the input in lists of at most n items so callers can embed or
+# load data in small groups (the last group may be shorter).
 def batched(iterable: Iterable[Any], n: int) -> Iterable[Any]:
     """
     Batch data into lists of length n. The last batch may be shorter.
@@ -330,6 +351,8 @@ def batched(iterable: Iterable[Any], n: int) -> Iterable[Any]:
         yield batch
 
 
+# _make_labels_unique appends a position suffix to repeated tokens so heatmap
+# axis labels stay distinct.
 def _make_labels_unique(tokens: list[str]) -> list[str]:
     """Make token labels unique by appending position indices to duplicates.
 
@@ -363,6 +386,8 @@ def _make_labels_unique(tokens: list[str]) -> list[str]:
     return unique_labels
 
 
+# _filter_tokens_and_matrix drops ignored tokens (e.g. padding) from the matrix
+# and both token lists together, preserving row/column alignment.
 def _filter_tokens_and_matrix(
     similarity_matrix: np.ndarray,
     query_tokens: list[str],
@@ -380,6 +405,8 @@ def _filter_tokens_and_matrix(
     return filtered_query, filtered_doc, filtered_matrix
 
 
+# _create_maxsim_annotations builds Plotly shapes/annotations marking the best
+# document token for each query token in the similarity heatmap.
 def _create_maxsim_annotations(
     max_indices: np.ndarray, matrix_t: np.ndarray, show_values: bool
 ) -> tuple[list[dict], list[dict]]:
@@ -431,6 +458,9 @@ def _create_maxsim_annotations(
     return shapes, annotations
 
 
+# visualize_maxsim_matrix returns a Plotly heatmap of query-token vs
+# document-token similarities with the per-query maxima boxed, letting lessons
+# show where a ColBERT MaxSim score comes from.
 def visualize_maxsim_matrix(
     similarity_matrix: np.ndarray,
     query_tokens: list[str],
@@ -543,6 +573,8 @@ def visualize_maxsim_matrix(
     return heatmap_fig
 
 
+# visualize_image_patches overlays ColPali's patch grid on an image using the
+# processor's patch count, showing which image region each visual token covers.
 def visualize_image_patches(
     image: Image.Image,
     processor,
@@ -664,6 +696,10 @@ def visualize_image_patches(
     return fig
 
 
+# compare_optimization_methods queries each named Qdrant vector space with the
+# same query embedding and returns a Plotly figure of top-k page images per
+# method. The first vector name is the baseline; other rows show precision
+# against it, so Lesson 3 can compare quantization and pooling variants.
 def compare_optimization_methods(
     query: str,
     query_embedding: list,
@@ -823,6 +859,9 @@ def compare_optimization_methods(
     return fig
 
 
+# display_search_results returns an HTML gallery of the images referenced by
+# search point payloads ("file_path"), with optional score captions, vertical or
+# horizontal, for Lesson 2.
 def display_search_results(
     results: list,
     layout: str = "vertical",
@@ -924,6 +963,9 @@ def display_search_results(
     return HTML(html_content)
 
 
+# visualize_simhash_boundaries draws the 2-D lines where each SimHash projection
+# dot product is zero, showing the hyperplane partitions that cluster tokens in
+# MUVERA; callers pass the projection coefficient matrix.
 def visualize_simhash_boundaries(
     simhash_coeffs: np.ndarray,
     x_range: tuple[float, float] = (-1, 1),
@@ -997,6 +1039,9 @@ def visualize_simhash_boundaries(
     return fig
 
 
+# visualize_random_projection_quality projects the vectors with random ±1
+# matrices at each target dim and plots mean similarity error (plus std) vs
+# output dimension, illustrating the Johnson-Lindenstrauss tradeoff in MUVERA.
 def visualize_random_projection_quality(
     original_vectors: np.ndarray,
     original_similarity: np.ndarray,
@@ -1067,6 +1112,8 @@ def visualize_random_projection_quality(
     return fig
 
 
+# visualize_cluster_distribution returns a grouped bar chart of how many document
+# and query tokens land in each SimHash cluster, exposing empty clusters.
 def visualize_cluster_distribution(
     doc_cluster_ids: np.ndarray,
     query_cluster_ids: np.ndarray,
@@ -1139,6 +1186,9 @@ def visualize_cluster_distribution(
     return fig
 
 
+# visualize_multivector_compression shows two heatmaps side by side: the full
+# token-by-token similarity matrix and the smaller cluster-by-cluster version
+# built from aggregated vectors, illustrating MUVERA's compression.
 def visualize_multivector_compression(
     query_embeddings: np.ndarray,
     doc_embeddings: np.ndarray,
@@ -1241,6 +1291,8 @@ def visualize_multivector_compression(
     return fig
 
 
+# hamming_distance counts differing bits between two cluster ids; MUVERA uses it
+# to find the nearest non-empty cluster when filling a document's empty slots.
 def hamming_distance(a: int, b: int) -> int:
     """
     Calculate Hamming distance between two cluster IDs.
@@ -1270,6 +1322,9 @@ def hamming_distance(a: int, b: int) -> int:
     return count
 
 
+# aggregate_document_clusters returns one averaged vector per cluster for a
+# document's tokens. Empty clusters are copied from the nearest non-empty cluster
+# by Hamming distance so every cluster has a stable representation.
 def aggregate_document_clusters(
     embeddings: np.ndarray,
     cluster_ids: np.ndarray,
@@ -1326,6 +1381,9 @@ def aggregate_document_clusters(
     return aggregated
 
 
+# aggregate_query_clusters returns summed vectors per cluster for a query's
+# tokens (sum keeps term-frequency signal). Empty clusters stay zero vectors
+# rather than borrowing from neighbors, unlike document aggregation above.
 def aggregate_query_clusters(
     embeddings: np.ndarray,
     cluster_ids: np.ndarray,
@@ -1365,6 +1423,8 @@ def aggregate_query_clusters(
     return aggregated
 
 
+# visualize_muvera_token_clustering returns an HTML table with one column per
+# cluster listing the tokens assigned to it, so empty clusters are easy to see.
 def visualize_muvera_token_clustering(
     tokens: list[str],
     cluster_ids: np.ndarray,
@@ -1454,6 +1514,8 @@ def visualize_muvera_token_clustering(
     return HTML(html)
 
 
+# visualize_muvera_aggregation returns a Plotly table of per-cluster token count,
+# AVG/SUM operation, result magnitude, and active/filled/empty status.
 def visualize_muvera_aggregation(
     tokens: list[str],
     cluster_ids: np.ndarray,
@@ -1604,6 +1666,9 @@ def visualize_muvera_aggregation(
     return fig
 
 
+# visualize_muvera_pipeline returns an HTML page with both processing tables
+# (document AVG + filled empties above, query SUM + zero empties below) so the
+# two aggregation rules can be compared in one view.
 def visualize_muvera_pipeline(
     doc_tokens: list[str],
     doc_cluster_ids: np.ndarray,
@@ -1773,6 +1838,9 @@ def visualize_muvera_pipeline(
     return HTML(html)
 
 
+# load_or_compute_query_embeddings returns a DataFrame of the three Lesson 3
+# queries and their ColPali query-token embeddings. With load_precomputed=False
+# it runs the model and writes the parquet; True reads that cache.
 def load_or_compute_query_embeddings(
     load_precomputed: bool = True,
     parquet_path: str = "ro_shared_data/pdfs/query-embeddings.parquet",
@@ -1862,6 +1930,9 @@ def load_or_compute_query_embeddings(
     return queries_df
 
 
+# load_or_compute_rag_query_embeddings is the Lesson 5 counterpart: it returns
+# the four RAG query strings with their ColPali query-token embeddings, loading
+# the cached parquet or computing it through the model when requested.
 def load_or_compute_rag_query_embeddings(
     load_precomputed: bool = True,
     parquet_path: str = "ro_shared_data/pdfs/rag-query-embeddings.parquet",
@@ -1952,6 +2023,9 @@ def load_or_compute_rag_query_embeddings(
     return queries_df
 
 
+# load_or_compute_image_embeddings returns the full page dataset as a DataFrame
+# of image_path and [tokens, dim] image_embedding arrays. It loads all chunk
+# files when available or embeds PDFs in batches and writes chunks of 100.
 def load_or_compute_image_embeddings(
     load_precomputed: bool = True,
     parquet_path: str = "ro_shared_data/pdfs/colpali-embeddings.parquet",
@@ -2150,6 +2224,9 @@ def load_or_compute_image_embeddings(
     return images_df
 
 
+# load_sample_image_embeddings is the bounded-memory variant used by Lessons 3-4:
+# it returns at most 100 pages from the first chunk (or embeds 100 images) so
+# demos avoid loading every chunk.
 def load_sample_image_embeddings(
     load_precomputed: bool = True,
     parquet_path: str = "ro_shared_data/pdfs/colpali-embeddings.parquet",
@@ -2330,6 +2407,10 @@ def load_sample_image_embeddings(
     return images_df
 
 
+# yield_optimized_embeddings streams (image_path, vectors_dict) pairs for Lesson
+# 3, where vectors_dict holds original, hierarchical_2x/4x, row_pooled and
+# column_pooled arrays. Loading reads optimized chunks; computing derives them
+# from the original chunks and saves new parquet files as it goes.
 def yield_optimized_embeddings(
     load_precomputed: bool = True,
     embeddings_dir: str = "ro_shared_data/pdfs",
@@ -2534,6 +2615,9 @@ def yield_optimized_embeddings(
             print(f"Saved {output_file}")
 
 
+# yield_muvera_embeddings streams (image_path, vectors_dict) pairs where the dict
+# has colpali_original (n_tokens x 128) and muvera_fde (20480-dim) arrays. The
+# FDE is always computed per row with muvera.process_document as chunks stream.
 def yield_muvera_embeddings(
     muvera,
     load_precomputed: bool = True,
@@ -2630,6 +2714,10 @@ def yield_muvera_embeddings(
         )
 
 
+# load_or_compute_attention_embeddings returns the ten attention-paper page
+# embeddings as file_path plus [patches, dim] arrays (Lesson 2). It loads the
+# model-specific cache parquet or embeds the PNGs, keeping only mask-selected
+# image tokens and saving the cache for later runs.
 def load_or_compute_attention_embeddings(
     load_precomputed: bool = True,
     model_name: str = None,
@@ -2779,6 +2867,8 @@ def load_or_compute_attention_embeddings(
     return embeddings_df
 
 
+# pil_image_to_base64 encodes a PIL image to base64 through an in-memory buffer
+# so callers can build data: URLs for OpenAI vision input or HTML image tags.
 def pil_image_to_base64(image: Image.Image, format: str = "PNG") -> str:
     """
     Convert a PIL Image to base64-encoded string.
@@ -2809,6 +2899,8 @@ def pil_image_to_base64(image: Image.Image, format: str = "PNG") -> str:
     return base64_encoded.decode("ascii")
 
 
+# display_retrieved_documents returns a vertical Plotly stack of retrieved page
+# images, each titled with its score, for Lessons 4-5 result inspection.
 def display_retrieved_documents(
     results: list[tuple[str, float]],
     max_width: int = 350,
@@ -2876,6 +2968,9 @@ def display_retrieved_documents(
     return fig
 
 
+# recreate_colpali_optimizations_collection rebuilds a Qdrant collection holding
+# every Lesson 3 vector variant for the allowed documents, optionally adding a
+# muvera_fde space computed on the fly, so Lesson 5 can query all retrievers.
 def recreate_colpali_optimizations_collection(
     client,
     collection_name: str = "colpali-optimizations",
@@ -3054,6 +3149,9 @@ def recreate_colpali_optimizations_collection(
     print(f"✓ Collection '{collection_name}' created with {imported_count} points")
 
 
+# compare_search_methods benchmarks two (points, seconds) search callables over
+# n_runs, printing timing, speedup, and precision@limit (result-id overlap), and
+# returns those metrics plus both result lists. Used in Lesson 4 and Lesson 5.
 def compare_search_methods(
     baseline_search_fn,
     comparison_search_fn,

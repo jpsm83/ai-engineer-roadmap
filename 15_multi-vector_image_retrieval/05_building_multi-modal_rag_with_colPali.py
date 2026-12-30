@@ -18,6 +18,9 @@ pio.renderers.default = "browser"
 # Local adaptation: ensure the local sample parquet files expected by helper.py
 # exist, so the tutorial code below can run without the course dataset.
 # ---------------------------------------------------------------------------
+# _ensure_local_rag_data creates the parquet inputs the helper calls expect if
+# they are missing: the original embeddings, the pooled optimization variants,
+# and deterministic stand-in RAG query embeddings. Only local files are written.
 def _ensure_local_rag_data():
     import numpy as np
     import pandas as pd
@@ -127,6 +130,8 @@ import os
 load_dotenv()
 
 # Local adaptation: allow retrieval and visualizations to run without an API key.
+# The OpenAI client is only built when a key exists; generate_answer below
+# returns a notice instead of calling the API when this is None.
 openai_api_key = os.getenv("OPENAI_API_KEY")
 openai_client = OpenAI(api_key=openai_api_key) if openai_api_key else None
 
@@ -135,6 +140,8 @@ openai_client = OpenAI(api_key=openai_api_key) if openai_api_key else None
 from fastembed.postprocess.muvera import Muvera
 
 # Create MUVERA instance with same config from Lesson 4
+# Its output width is 64 clusters x 16 projected dims x 20 reps = 20480, which
+# must match the muvera_fde vector size in the collection below.
 muvera = Muvera(
     dim=128,  # ColPali embedding dimensionality
     k_sim=6,  # 64 clusters (2^6)
@@ -161,6 +168,8 @@ _ensure_local_rag_data()
 qdrant = QdrantClient(":memory:")
 
 # Recreate the collection with all optimizations including MUVERA
+# The helper upserts each page under every named vector space (original,
+# quantized, pooled, muvera_fde), so later retrievers select one by name.
 # Local adaptation: filter to the local attention-is-all-you-need sample docs.
 recreate_colpali_optimizations_collection(
     qdrant,
@@ -178,6 +187,9 @@ import numpy as np
 rag_queries_df = load_or_compute_rag_query_embeddings(load_precomputed=True)
 
 
+# embed_query returns a precomputed ColPali query-token array for one of the
+# known RAG queries, matching on exact query text and raising if it is not in the
+# table. This stands in for running the ColPali model on arbitrary text.
 def embed_query(query_text: str) -> np.ndarray:
     """
     Convert a text query to ColPali embedding using precomputed vectors.
@@ -208,6 +220,10 @@ print(test_embedding)
 #### Creating Retrieval Helper Functions
 
 
+# retrieve embeds the query and searches one named vector space. rescore=False
+# skips recomputing with full-precision vectors for quantized spaces, keeping
+# the benchmark focused on the compressed representation. Returns (path, score)
+# pairs for the top_k hits.
 def retrieve(
     query_text: str, using: str, top_k: int = 3
 ) -> list[tuple[str, float]]:
@@ -230,6 +246,9 @@ def retrieve(
     ]
 
 
+# retrieve_with_two_stage first asks MUVERA for top_k * prefetch_multiplier
+# candidate page ids, then reranks that pool using the named vector space
+# (rerank_using). One Qdrant call does both stages via prefetch.
 def retrieve_with_two_stage(
     query_text: str,
     top_k: int = 3,
@@ -276,6 +295,9 @@ fig.show()
 
 #### RAG Pipeline Helper Function
 # Performs retrieval and provides retrieved document pages to VLM to generate a response.
+# generate_answer sends the question plus the retrieved page images to the
+# OpenAI vision model as a chat message (text part + up to 10 image_url parts).
+# It returns the model's Markdown answer, or a notice if no API key is set.
 
 from PIL import Image
 from helper import pil_image_to_base64
@@ -350,6 +372,8 @@ def generate_answer(
 
 #### Demonstrating a Simple RAG Pipeline
 
+# Take the pages retrieved for the brain question, pass their paths to the VLM,
+# and print the generated answer.
 image_paths = [path for path, _ in results]
 
 print(f"Query: {test_query}\n")
@@ -357,6 +381,8 @@ answer = generate_answer(test_query, image_paths)
 # Local adaptation: print Markdown answer in a plain Python script.
 print(answer)
 
+# Run the full retrieve -> generate -> visualize loop for three RAG queries on
+# the baseline original ColPali retriever.
 queries = [
     "Describe the concept of the 'one learning algorithm'",
     "Explain the size vs performance tradeoff",
@@ -390,6 +416,8 @@ for query in queries:
 #### Testing RAG Pipeline Using Different Optimizations
 
 # Map optimization names to their vector names
+# Each tuple is (display label, vector space name from the collection). The
+# commented-out entries are other Lesson 3 variants you can re-enable to test.
 retrievers = [
     ("Original ColPali", "original"),
     # ("Scalar Quantized", "scalar_quantized"),
@@ -422,6 +450,8 @@ for retriever_name, using in retrievers:
 #### Comparing Two-Stage Retrieval with ColPali in the RAG Pipeline
 
 # Compare two-stage retrieval with original ColPali
+# Both retrievals run before the loop so the answer and page figures can be
+# compared side by side for the same test_query.
 comparison_retrievers = [
     (
         "Original ColPali",
@@ -456,6 +486,8 @@ for retriever_name, results in comparison_retrievers:
 #### Testing Different Reranking Strategies with the same MUVERA prefetch
 
 # Test different reranking strategies with same MUVERA prefetch
+# The candidate pool always comes from MUVERA; only the rerank space changes,
+# showing how much answer quality survives compressed reranking.
 reranking_strategies = [
     ("Original ColPali", "original"),
     ("Binary Quantized", "binary_quantized"),
