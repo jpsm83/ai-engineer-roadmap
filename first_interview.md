@@ -1,0 +1,654 @@
+# First interview — Wizeline Lead Fullstack Software Engineer (Javascript, Barcelona)
+
+Source of truth for the first Google Meet with Alejandro Yoria Guzman.
+
+Role: Lead Fullstack Software Engineer (Javascript - Barcelona). On-site, Barcelona. Recruiter: Alejandro Yoria Guzman.
+
+Speak these answers in English. Keep recruiter answers to 60–90 seconds. Keep story answers to about 2 minutes. Then stop and let him ask.
+
+Fill every `[FILL]` before the call. Do not invent numbers, GraphQL years, or AWS production work.
+
+---
+
+## 1. What this first call is
+
+Alejandro wrote that you are moving to the next stage. At Wizeline the first conversation is usually a recruiter screen, not a live coding round.
+
+What he is checking:
+
+- Can you walk your CV clearly, in English, in two minutes.
+- Why this role, why Wizeline, why now.
+- High-level stack fit: JavaScript, React, Node.js, GraphQL, AWS, PostgreSQL, CI/CD, mentoring.
+- Logistics: Barcelona on-site, notice period, salary, start date.
+- Whether you sound like someone who can work with a client, not only write tickets.
+
+Later rounds, based on candidate reports, often include a coding test, live coding or refactoring, and an architecture conversation. Some Barcelona roles also include a client conversation. Ask Alejandro for the rest of the loop in writing.
+
+This call is in English. Wizeline serves international clients. Speak slowly, finish sentences, and use plain words.
+
+---
+
+## 2. Facts to have ready
+
+| Item | Answer |
+| :--- | :--- |
+| Name | Joao Paulo de Souza Machado |
+| Location | Barcelona. Already local. On-site is fine. |
+| Current role | Full-Stack Engineer, ISS Profesionalia, Barcelona, 2025–present |
+| Current client work | Custom SaaS for Abertis: React, Next.js, Node.js, Express, PostgreSQL, MongoDB |
+| Previous role | IIoT Full-Stack Software Developer, 9altitudes Spain (Integral PLM), Jan 2022–2025 |
+| Previous clients | Textil Olius, Indra, HP, Seat, Armada Española, Liquats, Pikolin |
+| Software years | About 5 years, from Ironhack in 2021 through production work from 2022 |
+| Languages | Portuguese native, English C1, Spanish C1 |
+| Notice period | `[FILL: check contract. Consultancy convenio is often 15 working days]` |
+| Earliest start | `[FILL: notice + a few days]` |
+| Current gross salary | `[FILL]` |
+| Target range | `[FILL after you decide. Ask their band first]` |
+| Work authorisation | `[FILL: EU / Spanish work rights]` |
+| Other processes | `[FILL: yes/no, no names needed]` |
+
+Public salary context, not a promise: Barcelona Lead Full-Stack bands often sit around €62k–€90k gross. Glassdoor reports Wizeline Senior Software Engineer in Barcelona around €60k–€65k. Ask for the Lead band on this call.
+
+---
+
+## 3. Company and role, in one page
+
+Source: [wizeline.ai](https://www.wizeline.ai/), About, Careers, Locations, Media & Entertainment, AWS Hub, and the Lead job post. Use this section for “Why Wizeline?” and “What do you know about us?”
+
+### What Wizeline is
+
+Wizeline is a global AI-native technology solutions company. The homepage line is “Do the important, seamlessly.” They build digital products and platforms with clients, and they now describe themselves as AI-accelerated, outcome-centric, and systematic.
+
+The site banner says: “Wizeline has joined Cognizant — bigger scale, same commitment.” Cognizant completed the acquisition on 6 November 2026. Current CEO on the About page and the August 2026 AWS release: Inés Casares.
+
+Public scale on the About page: founded 2014, about 2,000 employees, 11 countries, 100+ clients. Careers page: talent across 50+ cities, WizeAcademy for training, culture of growth, collaboration, and impact.
+
+Industries named on the homepage include publishing, broadcast, sports, production studios, fintech, banking, healthcare, life sciences, and CPG. Workflows they sell into include marketing, customer experience, IT, research, and automation. They also sell AI across the software lifecycle: research, design, code, documentation, QA, operations, and support.
+
+How they operate, from the homepage:
+
+- Studios: nearshore dedicated teams for client transformation.
+- Agentic Pods: cross-functional Agile pods, augmented by AI agents.
+- Frontier Partners: AI-native partnerships beyond the hyperscalers.
+
+### Barcelona and this role
+
+The About page says the Barcelona office is a step in Wizeline’s Europe strategy, built on existing work including a partnership with Dow Jones. The Locations page lists the Barcelona office at Carrer de Pere IV, 105, 109, Sant Martí, 08018. There is also a Madrid office.
+
+This Lead job asks for technical ownership of multiple products and support to editorial teams. Media and publishing experience is a plus. Treat the exact client as unconfirmed until Alejandro names it. If he names Dow Jones or another publisher, you can say you read that Wizeline publicly describes a long publishing partnership and embedded teams.
+
+Wizeline’s own publisher case study, “Turning readers into subscribers,” describes nearly a decade of publishing work: front-end design system, data and AI, SEO and acquisition, content and CMS. It reports subscriber growth from 3.5M to 6M+ over five years, and embedded teams treated as an extension of the publisher. The page does not print the client name. Do not say “I will work on Dow Jones” unless Alejandro confirms the account.
+
+### Media, AI, and AWS, because this job sits there
+
+Media & Entertainment page: Wizeline says it is trusted by leading broadcasters, streaming platforms, and publishers, and that it has powered media for nearly a decade. Work areas: monetisation, media supply chain, streaming, and content production.
+
+WizeMedia Suite is their media accelerator: live highlights, short-form repurposing, video understanding, archival search, localisation. They sell it as client-owned infrastructure and data.
+
+AWS Hub: 120+ enterprise projects on AWS, AWS Media & Entertainment Competency, AWS Advanced Tier Services Partner, Lambda Delivery and CloudFormation Delivery. In August 2026 Wizeline announced the AWS AI Services Competency, with Agentic AI and Generative AI specialisations. One public AWS example is an AI copy-editor agent on Amazon Bedrock for newsrooms, with a claimed 50–70% reduction in editorial processing time. Use that only as company context. Do not claim you built it.
+
+This matters for you: the Lead role lists AWS services, and Wizeline’s public delivery is AWS-heavy. Your ramp plan on AWS is more credible if you know they are an AWS partner.
+
+### Five principles, and how to use them
+
+From the About page:
+
+- Consultative Doers: think, then build. Your match: client delivery at 9altitudes and ISS.
+- AI Driven: human insight plus automation. Your match: AI tools with review, plus RAG and agent study.
+- Impact Accelerators: ship what matters. Your match: shop-floor and SaaS users who need the software to work the same day.
+- Natural Collaborators: curiosity and cross-functional work. Your match: design, project, and client teams.
+- Team Fit: join the client’s way of working. Your match: consulting delivery, English and Spanish.
+
+Careers extras you can mention if asked about culture: WizeAcademy, free cloud and coding certifications, global mobility. This Lead role is posted as on-site in Barcelona, so do not assume remote.
+
+### What the Lead role actually owns:
+
+- Technical ownership of multiple products, including features, improvements, and support for editorial teams.
+- JavaScript, React, Node.js web applications.
+- GraphQL APIs on Node.js. NestJS is a plus.
+- AWS: S3, EC2, RDS, API Gateway, CloudFront, Lambda.
+- PostgreSQL and other databases.
+- Direction for junior developers.
+- Coding standards, code review, Git, CI/CD, automated testing.
+- Architecture, performance, scalability, maintainability, reliability.
+- Reusable components across products.
+- Stakeholder communication, risk, agile delivery.
+
+Must-haves to be ready to discuss: 5+ years, expert JavaScript, strong React, GraphQL APIs, AWS, PostgreSQL, CI/CD, architecture, testing, mentoring, stakeholder communication.
+
+Your strongest matches: JavaScript, React, Next.js, Node.js, PostgreSQL, MongoDB, client delivery, production debugging, AI tooling.
+
+Your honest gaps: GraphQL as a daily production API, named AWS services, NestJS, formal people-management of a junior squad. Handle those in section 10. Do not bluff.
+
+---
+
+## 4. Your 90-second introduction
+
+Use this for “Tell me about yourself.”
+
+> I’m Joao Paulo, a full-stack engineer based in Barcelona. I build production web applications with JavaScript, React, Next.js, Node.js, PostgreSQL and MongoDB.
+>
+> I started in software after Ironhack in 2021. From 2022 to 2025 I was an IIoT full-stack developer at 9altitudes. I built and maintained industrial applications on PTC ThingWorx for manufacturing clients, including Textil Olius, HP, Seat and Indra. The work was end to end: data from machines and utilities, backend services, and interfaces that production teams used every day.
+>
+> Since 2025 I have been a Full-Stack Engineer at ISS Profesionalia, shipping custom SaaS for a consulting client, Abertis. I take features from data modelling and REST API design through the UI, in Agile with Jira and Git.
+>
+> Before software I spent about ten years in operations leadership in hospitality, including Hard Rock in Barcelona. That taught me how to run a floor, talk to customers, and keep a team moving under pressure.
+>
+> I’m now looking for a Lead role where I stay hands-on, own technical direction, and help other developers deliver. This Wizeline position matches that: JavaScript products, client work, and technical leadership in Barcelona.
+
+If he asks for a shorter version, use the first, third, and last paragraphs.
+
+---
+
+## 5. Recruiter questions and answers
+
+### Q1. Tell me about yourself.
+
+Use section 4.
+
+### Q2. Walk me through your CV.
+
+> I changed career in 2021. I did the Ironhack full-stack bootcamp, then joined 9altitudes in January 2022 as an IoT developer. For more than three years I delivered industrial IoT applications. A clear example is the Textil Olius pilot: ThingWorx, live production indicators, process times, and water and energy data, so the plant could plan better and measure consumption against real production.
+>
+> In 2025 I moved to ISS Profesionalia as a Full-Stack Engineer. The work is custom SaaS for Abertis, with React, Next.js, Node.js, Express, PostgreSQL and MongoDB. I own features from the data model to the UI.
+>
+> Alongside that I keep shipping personal products, including a multilingual Next.js platform, and I have been deepening AI application engineering: RAG, agents, MCP, and evaluation. I also won the Mobile World Congress 2022 hackathon as the frontend engineer on the winning team.
+
+### Q3. Why are you looking now?
+
+> I have a solid full-stack base and I want the next step to be technical ownership: architecture decisions, standards, mentoring, and delivery across more than one product. This Lead role is that step. I am looking for a place where I can stay close to the code and also raise the level of the team.
+
+Keep the current employer out of the criticism. Do not say you are bored, underpaid, or leaving because of people.
+
+### Q4. Why Wizeline?
+
+What they are checking: did you read the company, or would any employer do.
+
+> I chose Wizeline for three specific reasons.
+>
+> First, the work on the site is client product engineering: embedded teams, shared goals, and measurable results. That is already how I work at ISS and how I worked at 9altitudes. I like joining a real user problem and shipping software people run every day.
+>
+> Second, Wizeline is explicit about being AI-driven, with human judgement next to automation. I already use AI tools in daily engineering, and I review the output. I have also been building RAG and agent applications. The site’s media work, including editorial AI and archive search, is the kind of product engineering I want to grow into.
+>
+> Third, this is a Barcelona Lead role on JavaScript products, with support for editorial teams. Wizeline’s About page ties the Barcelona office to its Europe strategy and to publishing work, including the Dow Jones partnership. I live here, I can work on-site, and I want to own technical direction on products where reliability and content quality matter.
+
+If he names the client:
+
+> That is the kind of product I want to own: content, subscriptions or editorial workflows, and users who notice when the product is slow or wrong.
+
+Do not recite the whole website. Three reasons, then stop.
+
+### Q5. Why this Lead role?
+
+> The job is technical ownership of multiple products, GraphQL and Node APIs, React applications, AWS, PostgreSQL, CI/CD, and direction for junior developers. That is the combination I want. I like building, and I also like making the team faster: shared patterns, reviews, and clear decisions.
+
+### Q6. Why should we move you forward?
+
+> I match the core of the role: JavaScript, React, Node.js, PostgreSQL, end-to-end delivery, and client communication in English and Spanish. I have five years of production software, plus earlier leadership in operations. I am honest about the gaps, GraphQL depth and named AWS services, and I can talk through both at a design level. I am in Barcelona and I can work on-site.
+
+### Q7. What are you looking for in the next role?
+
+> Hands-on Lead work. I want to design and ship, review code, set standards, and mentor. I want a client product with real users, not a role that is only meetings. I also want a team that treats AI as a delivery tool with review, which is how Wizeline describes itself.
+
+### Q8. What do you know about Wizeline?
+
+> Wizeline is a global AI-native product engineering company, now part of Cognizant. The site says they joined Cognizant, with bigger scale and the same commitment. They build digital products with clients, and the homepage focus is AI across industries and workflows.
+>
+> Public facts I used: founded in 2014, about 2,000 people, 11 countries, and clients in publishing, broadcast, finance, healthcare and other sectors. The About page lists five principles: consultative doers, AI driven, impact accelerators, natural collaborators, and team fit.
+>
+> For this role, the useful detail is Barcelona. The office is part of the Europe strategy, and Wizeline publicly describes publishing and media work, including a Dow Jones partnership. They also have a strong AWS practice, including Media and Entertainment and AI competencies. I am treating the exact client account as something you can confirm.
+
+If he asks a follow-up, use one extra fact from section 3, then stop.
+
+### Q9. Are you comfortable working on-site in Barcelona?
+
+> Yes. I live in Barcelona and on-site works for me.
+
+### Q10. What is your notice period and start date?
+
+> My notice period is `[FILL]`. After that I can start on `[FILL]`. I will confirm the exact date from my contract.
+
+### Q11. What are your salary expectations?
+
+Ask first:
+
+> What is the band for this Lead role in Barcelona?
+
+If he insists on a number:
+
+> I am targeting `[FILL]`, depending on the full package, on-site expectations, and the scope of the Lead role. I am open to a conversation once I understand the band.
+
+Do not give a number you have not decided. Do not say “anything in the market.”
+
+### Q12. Are you interviewing elsewhere?
+
+> `[FILL]`. This process is a priority because the role matches the Lead step I want.
+
+### Q13. Do you need visa sponsorship?
+
+> `[FILL]`.
+
+### Q14. How is your English?
+
+> I work in English. My CV lists English at C1. I can run this process in English, including technical discussion with a client.
+
+Then prove it by answering the rest of the call clearly.
+
+### Q15. Tell me about a recent project.
+
+Use the Abertis SaaS story in section 8, or Textil Olius if he wants a completed delivery.
+
+### Q16. What is your greatest strength?
+
+> I take a feature from the data model to the screen, and I stay with it when production behaves differently from local. On industrial projects the users were operators on a shop floor. If the data was late or wrong, the plant felt it the same day. That habit stayed with me in SaaS work.
+
+### Q17. What is a weakness you are working on?
+
+> My production APIs have been REST. GraphQL is a must-have on this job, so I have been studying schema design, resolvers, the N+1 problem, DataLoader, and persisted queries. I would ramp on the existing GraphQL codebase in the first weeks, with the team’s patterns, rather than invent a new style.
+
+Use a real gap. Do not say “I work too hard.”
+
+### Q18. Where do you see yourself in three years?
+
+> As a Lead who owns a product area: architecture, delivery quality, and a small group of developers who can ship without waiting for me on every decision. I want to stay technical.
+
+### Q19. Why did you move from hospitality to software?
+
+> I liked operations, and I also wanted to build the systems. In 2021 I trained full time at Ironhack, then I got the 9altitudes role in 2022. The hospitality years still help: customers, shifts, incidents, and clear communication. Software is the career I chose, and I have been in production since 2022.
+
+### Q20. Do you have questions for me?
+
+Always yes. Use two or three from section 12.
+
+---
+
+## 6. Motivation and fit, if the call goes deeper
+
+### Q21. Why a services company rather than a product company?
+
+> I already work in consulting delivery. The useful part is joining a client problem, learning their domain, and shipping software they can run. Wizeline’s model is that, with a stronger product-engineering culture. I am comfortable with a client team, changing priorities, and explaining trade-offs to people who do not write code.
+
+### Q22. How do you work with non-technical stakeholders?
+
+> I start with the outcome they need, then I give options with time, risk and what we will not do. On industrial projects the stakeholder was often a plant or project lead, not a product manager. I learned to show the screen, the data, and the decision, and to write the risk down early.
+
+### Q23. The client changes scope two days before a demo. What do you do?
+
+> I clarify what must be true for the demo, what can wait, and what the change costs. I propose a smaller version that still proves the point, and I write the leftover work as a follow-up. I do not silently absorb a new scope and hope the date holds.
+
+### Q24. How do you use AI tools, and where do you not trust them?
+
+> I use AI coding tools for drafts, refactors, tests, research and first-pass documentation. I still read the diff, run the tests, and check security, data access and edge cases myself. I do not paste client secrets or production data into a public tool. For product features I treat model output as untrusted until it is grounded, evaluated, and reviewed. That matches Wizeline’s “AI driven” principle: automation plus human judgement.
+
+### Q25. How would you help a publishing client add AI to an editorial workflow?
+
+> I would start with one workflow that already costs time: archive search, metadata tagging, or a first-pass copy check. Wizeline’s own media pages talk about archival search and an editorial agent, so the pattern is familiar in this company: help the newsroom move faster, keep a human editor in the loop, ground the model in the client’s content, log prompts and outputs, and measure quality before expanding. I would not put a model on the publish button.
+
+### Q26. What does Cognizant’s acquisition change for you?
+
+> The Wizeline site says they joined Cognizant, with bigger scale and the same commitment. I would ask how the Barcelona delivery teams, client accounts and career path work after the close. My interest is the Lead work on this product team. I want to understand reporting lines and whether the client account stays the same.
+
+Ask this as a question. Do not speculate about layoffs.
+
+---
+
+## 7. Lead and behavioural questions
+
+These can appear on a first call if a hiring manager joins, or on the next round. Use STAR: situation, task, action, result. Say “I” for your work.
+
+### Q27. Why are you ready to step up from Full-Stack Engineer to Lead?
+
+What they are checking: will you keep taking every ticket yourself, or can you make the team faster.
+
+> I already work as the engineer who owns a slice end to end: model, API, UI, and production issues. The Lead step is to do that across a product, set the patterns, and help juniors ship without waiting on me. I am not looking to leave the code. I am looking to spend part of the week on design, review, unblocking, and standards.
+
+Do not claim you already manage a squad of named reports unless that is true. `[FILL: one real example of unblocking someone, reviewing work, or setting a pattern]`.
+
+### Q28. How do you balance coding and leadership?
+
+> I keep hands-on time for the risky parts: data model, API contract, performance, and production incidents. I give feature ownership to others when the path is clear. Reviews and short design notes keep me close to the code without becoming the bottleneck.
+
+### Q29. Tell me about a complex feature or system you owned.
+
+Use Textil Olius or Abertis from section 8.
+
+### Q30. Tell me about a disagreement with a teammate or stakeholder.
+
+`[FILL with a real story]`. Shape:
+
+> Situation: `[FILL]`
+> What I did: I asked what outcome they needed, wrote the options, and tied the technical risk to time, data quality, or users.
+> Decision: `[FILL]`
+> After the decision I committed to it.
+
+If you do not have a clean software conflict story, use a real plant or client moment from 9altitudes, with no blame.
+
+### Q31. How do you maintain quality and help others grow?
+
+> I want the mechanical checks in the pipeline: lint, types, tests, and a reviewable pull request. Reviews should talk about behaviour, data, and edge cases. When I review, I ask why a choice was made and I suggest a smaller change. I do not rewrite someone’s work unless production is at risk.
+
+### Q32. How do you mentor a junior developer?
+
+> I give a small end-to-end task, explain the why, and review in questions. I stay available for the first stuck point, then I let them finish. Hospitality taught me that people grow when the standard is clear and the feedback is specific.
+
+`[FILL: one real person or situation if you have it]`.
+
+### Q33. How do you handle an underperforming developer?
+
+> I start with a private conversation and look for the cause: unclear task, missing context, skill gap, or load. Then I set a short, concrete expectation and I check in. The first goal is improvement.
+
+### Q34. A project is late. What do you do?
+
+> I find the cause: estimate, scope, blocker, or dependency. I tell the stakeholder early, with a new plan: what we can still ship, what moves, and what risk remains. I protect the critical path and I do not hide the date.
+
+### Q35. Production is suddenly slow. What do you do?
+
+> I check impact first: who is affected, since when, and whether a release just went out. Then logs, metrics, database, and recent deploys. If a release caused it, I roll back or disable the feature while we investigate. After it is stable, I fix the cause and add a check so it is visible next time.
+
+### Q36. How do you balance technical debt and features?
+
+> I rank debt by whether it slows delivery, causes incidents, or creates security risk. Small cleanups go into normal tickets. Larger work needs a reason the stakeholder can understand: fewer bugs, faster releases, or a blocked feature.
+
+### Q37. Are you more hands-on or more of a manager?
+
+> Hands-on Lead. I want to stay in the codebase, and I also want to set direction, review, and unblock. I do not want to become disconnected from the technical work.
+
+### Q38. How do you decide when you do not know the answer?
+
+> I write the problem and the constraints, look at the current system, and compare two or three options. If the risk is high I build a small spike. I ask the person who knows that part of the system. Then I decide and I write down why.
+
+### Q39. The codebase is inconsistent, bugs are rising, four developers work differently. What do you do?
+
+> I read the architecture, the pull requests, and the incidents. Then I set a short list of standards: folder structure, API style, error handling, tests for the risky paths, and a review checklist. I involve the developers so the rules match the real code. I pick one painful area to refactor first, and I track whether bugs and lead time improve.
+
+---
+
+## 8. Stories you can tell
+
+Use only what you can defend. Add one number you actually know.
+
+### Story A — Textil Olius IIoT pilot (9altitudes)
+
+Situation: Textil Olius, a Barcelona textile manufacturer, had long multi-step production, small order quantities, and more than 3,000 active references. Process times were entered by hand. Water and energy were measured at a coarse level, so the plant could not link consumption to a real production run.
+
+Task: the 9altitudes team delivered a ThingWorx pilot so the plant could see live production indicators, real process times, and water and energy data.
+
+Action: you were on the delivery team named by the project manager, with Sandro Maggiolo, Natalia León Guerra and Iker Mendiola. Your work was IIoT full-stack: connect machine and utility data to applications production teams used, and support the screens and services around that data.
+
+Result: the plant could see real process duration, downtime reasons, and consumption linked to production. That improved planning, lead times, and sustainability work. Use the public case language. Do not invent a percentage saving.
+
+Spoken version:
+
+> At 9altitudes I worked on the Textil Olius pilot. The plant had complex production and unreliable manual process times. We delivered a ThingWorx solution that captured production, water and energy data and showed live indicators. I worked across the application side of that system. The result was that the plant could plan with real times and see consumption against actual production.
+
+### Story B — Abertis SaaS (ISS Profesionalia)
+
+Situation: consulting delivery of custom SaaS for Abertis.
+
+Task: ship features across React, Next.js, Node.js, Express, PostgreSQL and MongoDB.
+
+Action: you take work from data modelling and REST API design through the UI, in Agile with Jira and Git.
+
+Result: `[FILL: one real outcome — a feature shipped, a bug class reduced, a workflow automated]`.
+
+Spoken version:
+
+> At ISS I build custom SaaS for Abertis. A typical piece of work starts with the data model and the API, then the React or Next.js screen, then the review and the release. I work in Jira and Git, and I stay with the feature until it is usable.
+
+Add the real feature name if the client allows it.
+
+### Story C — Mobile World Congress 2022 hackathon
+
+Situation: MWC Barcelona 2022 hackathon, 21 finalist teams.
+
+Task: your team had to ship a working product under hackathon time.
+
+Action: you were the frontend engineer on the winning team. Your public pre-work repo shows a MERN app with React, Redux, Passport auth, search and filter.
+
+Result: winner of the Mobile World Congress 2022 hackathon, organised with NUWE, Barcelona Digital Talent and Mobile World Capital.
+
+### Story D — Career change and operations leadership
+
+Use this when they ask about leadership before the Lead title, or about working under pressure.
+
+> Before software I ran bar and floor operations at Hard Rock in Barcelona, and earlier at Ibiza Rocks and Royal Caribbean. That work was shifts, stock, guests, and a team that had to deliver the same night. I still use that: stay calm, communicate early, and fix the thing the customer can see.
+
+### Story E — Personal product, if asked for side work
+
+WomensSpot.org: multilingual Next.js platform, MongoDB Atlas, NextAuth, Cloudinary. Resume notes about 6,000 monthly visits. Confirm the number before you say it.
+
+Coolbananas: Next.js, MongoDB, Cloudinary uploads. Useful if they ask about a production bug you chased.
+
+---
+
+## 9. Technical questions that can appear on a first or second call
+
+Answer at Lead level: definition, when you would use it, one risk.
+
+### JavaScript and React
+
+**Expert JavaScript: what does that mean in practice?**  
+I can reason about the event loop, promises, async error handling, closures, modules, and equality. In React I care about render cost, state location, and data fetching. I use TypeScript on current work.
+
+**How do you keep a React list fast with thousands of rows?**  
+Do not render every row. Paginate or virtualise. Keep row components small. Memoise only after measuring. Fetch the page you need. Avoid putting the whole list in one context that re-renders the tree.
+
+**Where do you put state?**  
+Local state for UI. URL for filters and shareable views. Server state in a fetch cache. Global client state only when several distant screens need the same client data.
+
+**SSR, SSG, CSR in Next.js?**  
+SSR when the page needs fresh request-time data. SSG or ISR when the content can be built ahead. CSR when the page is a private app shell. Editorial products often mix these: public articles cached at the edge, private tools rendered per user.
+
+### Node.js and APIs
+
+**REST vs GraphQL?**  
+REST uses many URLs and a fixed response. GraphQL uses one endpoint and lets the client ask for the field tree it needs. GraphQL helps when screens need different shapes of the same graph. REST is simpler to cache with HTTP and easier to reason about for small APIs. This role uses GraphQL, so I would follow the existing schema and client patterns.
+
+**What is the GraphQL N+1 problem?**  
+A query loads a list, then each item’s nested resolver hits the database again. Ten posts plus one author query each is 11 queries. DataLoader batches those keys into one query per tick and caches per request. Create loaders per request, and return results in the same order as the keys.
+
+**How do you keep a GraphQL API safe and fast?**  
+Auth before execution, authorisation inside resolvers, query depth and cost limits, pagination, DataLoader, and persisted queries if the client is known. Persisted queries also help CDN caching because the client can send a hash.
+
+**How do you version an API?**  
+REST: `/v1` and keep it while `/v2` ships. GraphQL: add fields, deprecate old fields, avoid breaking changes.
+
+**Authentication vs authorisation?**  
+Authentication is who you are. Authorisation is what you may do. Check both on the server. UI hiding is not security.
+
+### Data
+
+**PostgreSQL in this role?**  
+I use PostgreSQL for relational data, transactions, constraints and joins. I index the queries the product actually runs. I use MongoDB when the document shape fits, as I have on SaaS work. I choose from the access pattern.
+
+**SQL vs NoSQL?**  
+SQL when relations, transactions and reporting matter. Document stores when the aggregate is read as one document and the schema moves quickly. Many products use both.
+
+**How do you handle migrations?**  
+Forward-only migrations in Git, reviewed like code. Expand, migrate, contract for breaking changes. Never edit production by hand as the normal path.
+
+### AWS, mapped to the job post
+
+Learn these names even if your production cloud was Vercel, ThingWorx, or a client environment.
+
+| Service | What it is | Typical use in this role |
+| :--- | :--- | :--- |
+| S3 | Object storage | Images, documents, static assets, exports |
+| CloudFront | CDN | Cache the frontend and public media close to readers |
+| EC2 | Virtual machines | Long-running Node services when the team runs its own hosts |
+| RDS | Managed relational database | PostgreSQL with backups, replicas, patching |
+| API Gateway | Managed API front door | Auth, throttling, routing to Lambda or services |
+| Lambda | Functions on demand | Webhooks, image jobs, scheduled tasks, light APIs |
+
+Honest line:
+
+> My recent production work has been application delivery on React, Next.js, Node and databases, with Vercel and client environments. I can explain how these AWS services fit a publishing product: S3 and CloudFront for assets, RDS for PostgreSQL, Lambda and API Gateway for small services. I would ramp on the account’s actual AWS setup in the first weeks.
+
+**Horizontal vs vertical scaling?**  
+Vertical: a bigger machine. Horizontal: more instances behind a load balancer. Stateless Node services scale horizontally. The database needs replicas, indexes, and care with writes.
+
+**Caching?**  
+Cache what is expensive and reused: CDN for public pages and assets, application cache for hot reads, database indexes first. Invalidate on write. Do not cache private editorial data on a public CDN.
+
+### Quality and delivery
+
+**Unit, integration, E2E?**  
+Unit tests check a function or component in isolation. Integration tests check API plus database or a few modules together. E2E tests check a user path in the browser. Lead habit: many unit tests, fewer integration tests, a small set of E2E paths for login, publish, and paywall or entitlement if the product has one.
+
+**CI/CD?**  
+On every pull request: install, lint, typecheck, test, build. On main: deploy to a staging environment, then production with a rollback path. GitHub Actions or Jenkins are both fine. The important part is that main stays releasable.
+
+**Code review as a Lead?**  
+Look at behaviour, data, security, and names. Leave style to the linter. Block on missing tests for risky logic. Approve when the change is clear enough for the next person.
+
+**Git?**  
+Small commits, pull requests, protected main, no force-push to shared branches.
+
+### Architecture
+
+**How would you design a scalable fullstack app?**  
+Start from users, traffic, and the editorial workflow. Split UI, API, and data. Keep a modular monolith until a split is justified. Add indexes, cache, background jobs, and horizontal scale when measurements say so. Write the decision down.
+
+**Monolith vs microservices?**  
+A modular monolith is one deployable with clear internal modules. Microservices split by business capability and add network, deploy, and data complexity. Start modular. Split when teams or scale require it.
+
+**How do you improve performance?**  
+Measure first. Frontend: bundle, images, waterfalls, re-renders. Backend: slow queries, missing indexes, N+1, chatty APIs. Then cache and async work. Confirm with the same measurement.
+
+---
+
+## 10. Gap answers — say these if asked directly
+
+### GraphQL
+
+> My production APIs have been REST. I understand GraphQL schema, queries, mutations, resolvers, N+1 and DataLoader, and I have been studying it against this job. I would start by reading the current schema and client queries, then ship a small change with the team’s patterns.
+
+If they ask you to compare: use Q “REST vs GraphQL” in section 9.
+
+### AWS
+
+> I have not owned a large AWS estate as my daily job. I know the role of S3, CloudFront, RDS, EC2, API Gateway and Lambda, and I have shipped on cloud platforms and Docker. I learn a client’s cloud setup quickly because the application problems are the same: config, secrets, deploys, logs, and data.
+
+### NestJS
+
+> My Node work has been Express. NestJS is a structured Node framework with modules, dependency injection and TypeScript. I can ramp on it. It is listed as a plus, and I would follow the codebase that is already there.
+
+### Years of experience
+
+> I have about five years in software, from 2021 training and 2022 production. Before that I had about ten years of operations leadership. I do not count hospitality as software years.
+
+### Mentoring
+
+> I have led people in operations. In software I have worked in delivery teams, reviews, and client projects. I am ready to give juniors direction, reviews, and clear tasks. `[FILL if you have a software mentoring example]`.
+
+### Media and publishing
+
+> I have not worked inside a newsroom. I have built content-facing web products, including a multilingual Next.js site, and I have supported operational users who needed reliable screens and data. Editorial tools are a domain I can learn from the people who publish every day.
+
+---
+
+## 11. Short technical answers, if he screens the stack
+
+| Question | Short answer |
+| :--- | :--- |
+| JavaScript level | Daily production language. React, Next.js, Node.js, TypeScript. |
+| React | Production UI at ISS and 9altitudes. Components, state, data fetching, performance. |
+| Node.js | Express APIs, auth with Passport, Auth0, NextAuth. |
+| GraphQL | Design-level knowledge. REST is my production API style. See section 10. |
+| PostgreSQL | Used on current SaaS work, with MongoDB where the document model fits. |
+| AWS | Can discuss the listed services. Ramp on the account. See section 10. |
+| CI/CD | Git, GitHub, review, and deploy pipelines. I want lint, test and build on every PR. |
+| Testing | Jest and Vitest familiarity. I test the risky paths and the API contract. |
+| Docker | Familiar. I use it to keep environments consistent. |
+| AI tools | Daily use, with review. See Q24. |
+
+---
+
+## 12. Questions you should ask Alejandro
+
+Pick two or three. Write the answers down.
+
+1. What does the rest of the process look like, and who will I meet next?
+2. Is this Lead role attached to a specific client account, and is that account in media or publishing?
+3. The About page mentions the Barcelona office and the Dow Jones partnership. Is this Lead role on that publishing work, or on another account?
+4. Is the work on-site at Carrer de Pere IV every day, and which hours overlap with the client?
+5. How many developers would I lead, and are they Wizeline, client, or mixed?
+6. What does success look like after 90 days?
+7. What is the salary band for this Lead role in Barcelona?
+8. The site says Wizeline joined Cognizant. How has day-to-day delivery in Barcelona changed since the close?
+9. How does the team use AI tools in delivery today, and is this product team using AWS as the main cloud?
+
+Save deep GraphQL or AWS design questions for the engineers.
+
+Never end with “No, I think you covered everything.”
+
+---
+
+## 13. Day-of checklist
+
+- Computer, charger, camera, quiet room, stable internet. Alejandro asked for this.
+- Google Meet link tested. Headphones if the room is noisy.
+- CV, this file, job post, [wizeline.ai](https://www.wizeline.ai/), and a glass of water.
+- 90-second intro spoken out loud twice.
+- Why Wizeline: three reasons from Q4, using one fact from the site.
+- Notice period, start date, salary band, on-site: yes.
+- Two stories ready: Textil Olius and Abertis.
+- Two questions for Alejandro, including the client account if he has not named it.
+- After the call: send a short thank-you the same day, confirm interest, and repeat your availability if needed.
+
+Opening line:
+
+> Hi Alejandro, thank you for moving me forward. I am Joao Paulo, and I am glad to talk about the Lead Fullstack role in Barcelona.
+
+Closing line:
+
+> Thank you. I am interested in the role. Please tell me the next step and the timeline.
+
+---
+
+## 14. Later rounds, so you are not surprised
+
+If you pass this call, prepare:
+
+- Timed JavaScript problems: arrays, strings, hash maps, first non-repeating character, group anagrams.
+- Live refactor: read unfamiliar code, fix error handling, explain each change.
+- React task: fetch data, loading and error states, list performance.
+- Design: a GraphQL API for articles, authors and sections; caching with CloudFront; PostgreSQL on RDS; S3 for media.
+- Client scenario: scope change, delay, disagreement, explaining a technical risk in plain language.
+
+For live coding: say your assumptions, start with a correct simple solution, then improve it. If you are stuck, say what you are trying.
+
+---
+
+## 15. Lines to keep, and lines to avoid
+
+Keep:
+
+- Specific stack, specific employers, specific clients.
+- “I” for your work, “we” for the team result.
+- Honest gap plus a ramp plan.
+- Client language: outcome, risk, date, users.
+- One or two facts from wizeline.ai in the Why Wizeline answer: Cognizant, Barcelona, publishing, AI-driven, AWS.
+
+Avoid:
+
+- Generic Lead scripts about mentoring two mid-level developers or shipping SSE with Redis, unless that is your real story.
+- Claiming extensive GraphQL or AWS production ownership.
+- Counting hospitality years as software years.
+- Criticising ISS, 9altitudes, or a client.
+- A four-minute life story.
+- Salary first, before you know their band.
+- Reciting the whole Wizeline website, or saying you will work on Dow Jones before Alejandro confirms the account.
+- Quoting Wizeline marketing numbers, such as subscriber growth or editorial time saved, as if they were your results.
+
+---
+
+## 16. Practice order, 45 minutes
+
+1. Speak the 90-second intro. Cut anything that is not this role.
+2. Speak Q3, Q4, Q5, Q8, Q11. Q4 and Q8 should sound like you read wizeline.ai.
+3. Speak Story A and Story B.
+4. Speak the GraphQL and AWS gap answers.
+5. Ask two questions from section 12 as if Alejandro were on the call.
+
+If a sentence is not true, change it before the interview.
