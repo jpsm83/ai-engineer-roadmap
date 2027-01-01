@@ -11,6 +11,6 @@ Now that all the files on this folder is set and complete, update the file READM
 use the rules of the file @study_comments_prompt.md to update all the code files inside the folder @15_multi-vector_image_retrieval/ 
 
 **create a study document from a Youtube video**
-Base on the video tutorial from https://www.youtube.com/watch?v=C842vFY5kRo&list=WL&index=9&t=4913s create a fully study reference .md file base on that subject. Fell free to add relevant extra information. Go strait to the point, not walking around. It must be a easy and strait forward reference of study. Use mermaid diagram to better ilustrate the study if necessary
+Base on the video tutorial from https://www.youtube.com/watch?v=uWLJAtMOVT0&t=213s create a fully study reference .md file base on that subject. Fell free to add relevant extra information. Go strait to the point, not walking around. It must be a easy and strait forward reference of study. Use mermaid diagram to better ilustrate the study if necessary. Save the file at the folder @study_docs_qa/
 
 Base on the video tutorial from https://www.youtube.com/watch?v=7iHl71nt49o&list=WL&index=31&t=522s do you think there is any extra valible information from this video to add to the study file @system_design_course.md

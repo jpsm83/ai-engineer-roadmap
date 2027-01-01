@@ -236,7 +236,7 @@ Then prove it by answering the rest of the call clearly.
 
 ### Q15. Tell me about a recent project.
 
-Use the Abertis SaaS story in section 8, or Textil Olius if he wants a completed delivery.
+Use Story F if he wants the current-job migration. Use Story B for day-to-day Abertis delivery, or Textil Olius if he wants a completed industrial project.
 
 ### Q16. What is your greatest strength?
 
@@ -302,7 +302,7 @@ What they are checking: will you keep taking every ticket yourself, or can you m
 
 > I already work as the engineer who owns a slice end to end: model, API, UI, and production issues. The Lead step is to do that across a product, set the patterns, and help juniors ship without waiting on me. I am not looking to leave the code. I am looking to spend part of the week on design, review, unblocking, and standards.
 
-Do not claim you already manage a squad of named reports unless that is true. `[FILL: one real example of unblocking someone, reviewing work, or setting a pattern]`.
+Do not claim you already manage a squad of named reports unless that is true. If he wants a real ownership example, use Story F: you reviewed a migration that had been treated as blocked, asked to try, and delivered the frontend and backend split.
 
 ### Q28. How do you balance coding and leadership?
 
@@ -310,7 +310,21 @@ Do not claim you already manage a squad of named reports unless that is true. `[
 
 ### Q29. Tell me about a complex feature or system you owned.
 
-Use Textil Olius or Abertis from section 8.
+Use Story F from section 8. Textil Olius is the backup if he wants a completed industrial delivery.
+
+### Q29b. Tell me about a problem you found, and how you solved it.
+
+This is the current-job story. Use Story F. Keep it to about two minutes, then stop.
+
+> At ISS the application was one JavaScript project. Frontend and backend lived in the same codebase. The client wanted a more modern architecture, with a React frontend. Two engineers had already been brought in to migrate it. After trying, they concluded it could not be done. One of them left, and I joined after that.
+>
+> I read the project and I did not agree that it was impossible. The code was tightly coupled, so a rewrite looked blocked. The workable path was to split the system first, then move the UI. I asked my manager to let me try.
+>
+> In about a month I separated the project into two main blocks, frontend and backend. Then I built the React frontend. I did not throw away the existing JavaScript logic. I wrapped that logic in React hooks, so the new UI could call the same behaviour through a clean React layer.
+>
+> The result was a split architecture and a React frontend that reused the working JavaScript code. The migration that had been treated as blocked became the new structure of the project.
+
+If he asks how the hooks worked, use the follow-up under Story F. Do not criticise the previous engineers. Say the coupling made a rewrite look impossible, and the split made the React move possible.
 
 ### Q30. Tell me about a disagreement with a teammate or stakeholder.
 
@@ -361,11 +375,13 @@ If you do not have a clean software conflict story, use a real plant or client m
 
 > I read the architecture, the pull requests, and the incidents. Then I set a short list of standards: folder structure, API style, error handling, tests for the risky paths, and a review checklist. I involve the developers so the rules match the real code. I pick one painful area to refactor first, and I track whether bugs and lead time improve.
 
+If he wants a real example, use Story F: the first move was to split frontend and backend, then put a React UI on top of the existing JavaScript logic.
+
 ---
 
 ## 8. Stories you can tell
 
-Use only what you can defend. Add one number you actually know.
+Use only what you can defend. Add one number you actually know. For a problem you found and solved, Story F is the current-job answer.
 
 ### Story A — Textil Olius IIoT pilot (9altitudes)
 
@@ -389,13 +405,13 @@ Task: ship features across React, Next.js, Node.js, Express, PostgreSQL and Mong
 
 Action: you take work from data modelling and REST API design through the UI, in Agile with Jira and Git.
 
-Result: `[FILL: one real outcome — a feature shipped, a bug class reduced, a workflow automated]`.
+Result: the current client application now has a React frontend and a separated backend. The deeper current-job story is Story F.
 
 Spoken version:
 
 > At ISS I build custom SaaS for Abertis. A typical piece of work starts with the data model and the API, then the React or Next.js screen, then the review and the release. I work in Jira and Git, and I stay with the feature until it is usable.
 
-Add the real feature name if the client allows it.
+Add the real feature name if the client allows it. If he asks how the current project reached that React setup, switch to Story F.
 
 ### Story C — Mobile World Congress 2022 hackathon
 
@@ -418,6 +434,53 @@ Use this when they ask about leadership before the Lead title, or about working 
 WomensSpot.org: multilingual Next.js platform, MongoDB Atlas, NextAuth, Cloudinary. Resume notes about 6,000 monthly visits. Confirm the number before you say it.
 
 Coolbananas: Next.js, MongoDB, Cloudinary uploads. Useful if they ask about a production bug you chased.
+
+### Story F — Coupled JavaScript project split, then moved to React (ISS)
+
+Use this when they ask about a problem you found, a migration, a legacy codebase, or a time you disagreed with “it cannot be done.”
+
+Situation: at ISS the current application was one JavaScript project. Frontend and backend shared the same codebase. The client wanted a more modern architecture and a React frontend. Two software engineers were contracted to migrate it. After trying, they concluded the migration was not possible. One of them left. You were hired after that.
+
+Task: decide whether the migration was actually blocked, and if it was feasible, deliver a separated frontend and backend plus a React UI, without discarding working JavaScript logic.
+
+Action: you reviewed the existing project and concluded the work was possible. The blocker was coupling, not a hard technical limit. You asked your manager for permission to try. You first separated the project into two main blocks, frontend and backend. Then you created the React frontend. You reused the existing JavaScript code in the new React application by wrapping that logic in hooks, so components could use the old behaviour through React state and effects.
+
+Result: in about one month the project was split into frontend and backend, and the React frontend was running on the existing JavaScript logic through hooks.
+
+Spoken version:
+
+> At ISS the application was a single JavaScript project. The UI and the server logic lived together. The client wanted a more modern setup, with React on the frontend. Two engineers had already tried the migration and concluded it was not possible. One of them left, and that is when I joined.
+>
+> I reviewed the codebase and I saw that the real problem was coupling. A full rewrite looked impossible because the two sides were mixed. I told my manager it could be done, and I asked to try.
+>
+> I started by separating the project into two main blocks, frontend and backend. Once that boundary existed, I built the React frontend. I kept the existing JavaScript logic and exposed it to React through custom hooks. The new screens used React, and the proven behaviour stayed in the original JavaScript modules.
+>
+> About a month later the project had a clear frontend and backend split, and a React UI that reused the old JavaScript code. That is the structure we work on now.
+
+How it was done, if they go deeper:
+
+1. Read the coupled project and mark what belonged to the UI and what belonged to the server.
+2. Separate those responsibilities into two blocks, so the frontend no longer lived inside the backend code.
+3. Create a React application as the new frontend.
+4. Keep the existing JavaScript modules that already held working behaviour.
+5. Wrap those modules in custom hooks. The hook owns the call into the old logic, holds the result in React state, and gives the component a simple interface.
+6. Keep the React components focused on rendering. The hooks are the bridge between the new UI and the old JavaScript.
+
+If he asks why you reused the old code:
+
+> A rewrite would have thrown away behaviour that already worked. The client needed a modern React frontend and a cleaner split. Reusing the JavaScript through hooks reduced risk and let us move the UI without rebuilding every rule from zero.
+
+If he asks why the first attempt failed:
+
+> The project mixed frontend and backend in one JavaScript codebase, so a direct move to React looked blocked. I treated the split as the first deliverable. After frontend and backend were separate, the React work became possible.
+
+If he asks what you would do as a Lead on a similar migration:
+
+> I would not start with a rewrite. I would read the coupling, split the system at a real boundary, keep working logic, and move the UI in steps. I would also write the decision down, so the team shares one path.
+
+Do not say “transpile.” Say migrate, split, or move to React. Do not say the previous engineers were weak. Say the first attempt concluded the migration was not feasible.
+
+`[FILL: if the client allows it, name the product. FILL: one extra detail you can defend, such as the original UI style, or whether the backend became a separate Node service.]`
 
 ---
 
@@ -592,7 +655,7 @@ Never end with “No, I think you covered everything.”
 - 90-second intro spoken out loud twice.
 - Why Wizeline: three reasons from Q4, using one fact from the site.
 - Notice period, start date, salary band, on-site: yes.
-- Two stories ready: Textil Olius and Abertis.
+- Two stories ready: Textil Olius, and Story F for the ISS React migration. Story B is the short Abertis version.
 - Two questions for Alejandro, including the client account if he has not named it.
 - After the call: send a short thank-you the same day, confirm interest, and repeat your availability if needed.
 
@@ -635,7 +698,8 @@ Avoid:
 - Generic Lead scripts about mentoring two mid-level developers or shipping SSE with Redis, unless that is your real story.
 - Claiming extensive GraphQL or AWS production ownership.
 - Counting hospitality years as software years.
-- Criticising ISS, 9altitudes, or a client.
+- Criticising ISS, 9altitudes, a client, or the engineers who tried the React migration before you.
+- Saying “transpile” for the ISS migration. Say split the project, then move the frontend to React.
 - A four-minute life story.
 - Salary first, before you know their band.
 - Reciting the whole Wizeline website, or saying you will work on Dow Jones before Alejandro confirms the account.
@@ -647,7 +711,7 @@ Avoid:
 
 1. Speak the 90-second intro. Cut anything that is not this role.
 2. Speak Q3, Q4, Q5, Q8, Q11. Q4 and Q8 should sound like you read wizeline.ai.
-3. Speak Story A and Story B.
+3. Speak Story A, Story B, and Story F. Story F is the answer for a problem you found and solved.
 4. Speak the GraphQL and AWS gap answers.
 5. Ask two questions from section 12 as if Alejandro were on the call.
 
