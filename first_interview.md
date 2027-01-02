@@ -6,8 +6,6 @@ Role: Lead Fullstack Software Engineer (Javascript - Barcelona). On-site, Barcel
 
 Speak these answers in English. Keep recruiter answers to 60–90 seconds. Keep story answers to about 2 minutes. Then stop and let him ask.
 
-Fill every `[FILL]` before the call. Do not invent numbers, GraphQL years, or AWS production work.
-
 ---
 
 ## 1. What this first call is
@@ -40,12 +38,12 @@ This call is in English. Wizeline serves international clients. Speak slowly, fi
 | Previous clients | Textil Olius, Indra, HP, Seat, Armada Española, Liquats, Pikolin |
 | Software years | About 5 years, from Ironhack in 2021 through production work from 2022 |
 | Languages | Portuguese native, English C1, Spanish C1 |
-| Notice period | `[FILL: check contract. Consultancy convenio is often 15 working days]` |
-| Earliest start | `[FILL: notice + a few days]` |
-| Current gross salary | `[FILL]` |
-| Target range | `[FILL after you decide. Ask their band first]` |
-| Work authorisation | `[FILL: EU / Spanish work rights]` |
-| Other processes | `[FILL: yes/no, no names needed]` |
+| Notice period | 15 working days |
+| Earliest start | as needed |
+| Current gross salary | 51000 |
+| Target range | €65k–€80k gross base. Ask their band first. Give a range, not a fixed number: the figure depends on team size, Lead responsibilities, and the full package. |
+| Work authorisation | EU / Spanish work rights |
+| Other processes | no, main idea is focus on AI Engeneering studies, I apply for few positions to this posistion to see how the market is right now and seens if is health and hiring |
 
 Public salary context, not a promise: Barcelona Lead Full-Stack bands often sit around €62k–€90k gross. Glassdoor reports Wizeline Senior Software Engineer in Barcelona around €60k–€65k. Ask for the Lead band on this call.
 
@@ -216,9 +214,13 @@ Ask first:
 
 If he insists on a number:
 
-> I am targeting `[FILL]`, depending on the full package, on-site expectations, and the scope of the Lead role. I am open to a conversation once I understand the band.
+> I am looking at €65,000 to €80,000 gross base. I am giving a range, not a fixed number, because the right figure depends on the Lead scope. If the role is hands-on delivery with lighter mentoring, we can talk toward the lower part of that range. If I own several products, set technical direction, and guide other developers, I would expect the upper part. Once I understand the team, the responsibilities, and the full package, I can be more precise.
 
-Do not give a number you have not decided. Do not say “anything in the market.”
+If he asks why you will not give one number:
+
+> A single number would assume I already know the team size, the client load, and the package. I do not know those yet. The range is my honest expectation for this Lead step. The bottom is a figure I can work with if the scope is lighter. The top is for fuller Lead ownership.
+
+Do not mention your current salary unless he asks. Do not go below €65,000 on this call: recruiters often treat the bottom of a range as your real number. If his band sits inside €65k–€80k, stay inside the overlap. If his band is clearly below €65k, say the Lead scope sits above that for you, and ask whether the band is flexible. Do not say “anything in the market.”
 
 ### Q12. Are you interviewing elsewhere?
 
@@ -280,6 +282,8 @@ Always yes. Use two or three from section 12.
 
 > I use AI coding tools for drafts, refactors, tests, research and first-pass documentation. I still read the diff, run the tests, and check security, data access and edge cases myself. I do not paste client secrets or production data into a public tool. For product features I treat model output as untrusted until it is grounded, evaluated, and reviewed. That matches Wizeline’s “AI driven” principle: automation plus human judgement.
 
+If he asks how you actually work with an agent, use the 90-second answer in section 6A. Keep this first answer short.
+
 ### Q25. How would you help a publishing client add AI to an editorial workflow?
 
 > I would start with one workflow that already costs time: archive search, metadata tagging, or a first-pass copy check. Wizeline’s own media pages talk about archival search and an editorial agent, so the pattern is familiar in this company: help the newsroom move faster, keep a human editor in the loop, ground the model in the client’s content, log prompts and outputs, and measure quality before expanding. I would not put a model on the publish button.
@@ -289,6 +293,128 @@ Always yes. Use two or three from section 12.
 > The Wizeline site says they joined Cognizant, with bigger scale and the same commitment. I would ask how the Barcelona delivery teams, client accounts and career path work after the close. My interest is the Lead work on this product team. I want to understand reporting lines and whether the client account stays the same.
 
 Ask this as a question. Do not speculate about layoffs.
+
+---
+
+## 6A. How I build and solve issues with AI agents
+
+Use this when they ask how you work with AI, how you plan a feature, or how you keep agent output reliable. Recruiter version: 90 seconds. If a hiring manager wants the workflow, use the 2-minute version, then stop.
+
+Sources: [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) and [mattpocock/skills](https://github.com/mattpocock/skills). Speak from your own loop. Do not recite either repo.
+
+### 90-second spoken answer
+
+> I treat the agent as a fast junior engineer. I still own the decisions, the review, and the evidence that the change works.
+>
+> I used to follow Addy Osmani’s agent-skills. That pack maps the full senior lifecycle: define, plan, build, verify, review, and ship. It taught me to write the spec before the code, work in small slices, and refuse “seems right” as proof.
+>
+> I now work more from Matt Pocock’s skills. I start with grill-me. The agent interviews me until the open decisions are settled. Once we share the understanding, I update the documentation if needed: ADRs and pointers. Then I create the whole spec, review it, and if I approve it I break it into session-sized tickets with to-tickets. Then we execute the tickets one by one. I also keep the context small: short project instructions, skills loaded on demand, one ticket per fresh session, and tests as the quality bar. Fewer tokens, same standard.
+
+### 2-minute spoken answer, if they want the loop
+
+> For a feature or a non-trivial bug, I do not start by asking the agent to code. I start with grill-me. The agent asks the decisions whose prerequisites are already settled, gives a recommended answer, and waits. I push back. If I only nod, I get a plan the agent wrote. When a question needs something to look at, I prototype, then come back.
+>
+> Once we share the understanding, I update the documentation if necessary: ADRs for the hard decisions, and pointers so the next session can find the right files. Then I create the whole spec from the grilled decisions: problem, solution, user stories, implementation decisions, test seams, and out of scope. I review that spec. If I approve it, I break it into manageable tasks with the to-tickets skill. Each ticket is sized for one session. Then we execute the tickets one by one, test-first at the agreed seam, run the checks, and review the diff against the spec and the repo standards. For a bug I reproduce it first, then minimise, hypothesise, fix, and add a regression test.
+>
+> I moved toward this loop because I wanted the engineer to stay in control of the decisions, and because a smaller on-demand toolkit keeps the context sharp. I still keep Addy’s bar: spec before code, evidence before merge.
+
+### Addy Osmani’s approach
+
+Addy’s [agent-skills](https://github.com/addyosmani/agent-skills) pack encodes senior-engineer process so the agent cannot skip the parts that do not show up in the diff. The organising idea is the product lifecycle:
+
+| Phase | Command | Principle |
+| :--- | :--- | :--- |
+| Define | `/spec` | Spec before code |
+| Plan | `/plan` | Small, atomic tasks |
+| Build | `/build` | One slice at a time |
+| Verify | `/test` | Tests are proof |
+| Review | `/review` | Improve code health |
+| Ship | `/ship` | Faster is safer |
+
+The pack is about 26 skills plus a router. Skills are workflows with steps, checkpoints, and an exit criterion. Distinctive pieces: anti-rationalization tables that rebut excuses such as “I’ll add tests later,” verification as a hard close, progressive disclosure so the whole catalog is not loaded at once, and specialist review personas for code, tests, security, performance, and accessibility.
+
+Skills worth naming if asked:
+
+- `interview-me`: one question at a time until the ask is clear
+- `spec-driven-development`: a PRD before a significant change
+- `planning-and-task-breakdown`: small tasks with acceptance criteria
+- `incremental-implementation` and `test-driven-development`: thin slices, red-green-refactor
+- `code-review-and-quality`, `security-and-hardening`, `shipping-and-launch`
+
+What you took from it: lifecycle discipline, evidence over confidence, and scope control. Touch only what the task asked for.
+
+### Matt Pocock’s approach
+
+Matt’s [skills](https://github.com/mattpocock/skills) are a smaller daily toolkit. They stay out of the way and leave the engineer in control. The centre of gravity is alignment before code. The usual build chain is:
+
+`grill-me` or `grill-with-docs` → update docs, ADRs, and pointers if needed → `to-spec` → review the spec → `to-tickets` → execute tickets one by one → `code-review`
+
+User-invoked skills run only when you type them. Model-invoked skills hold reusable discipline and load when the task fits. That split is also a token budget: only the skill name and description sit in context until the skill is needed.
+
+Skills worth naming if asked:
+
+- `grill-me`: relentless interview on a loose idea. Stateless. Writes no files. You invoke it.
+- `grill-with-docs`: the same interview against a repo. Settled terms go to `GLOSSARY.md`. Hard-to-reverse trade-offs go to ADRs.
+- `grilling`: the shared interview primitive. Questions arrive in rounds. Each round is the frontier: every decision whose prerequisites are already settled. Facts are looked up. Decisions stay with you.
+- `to-spec`: synthesises the conversation into a spec. No new interview. The spec records decisions already made.
+- `to-tickets`: splits a spec or conversation into tracer-bullet tickets with blocking edges.
+- `tdd`: red then green, one vertical slice, tests at a public seam.
+- `implement` / `implement-spec`: build from the spec or tickets, then review.
+- `code-review`: two axes, Standards and Spec, so one cannot hide the other.
+- `diagnosing-bugs`: reproduce, minimise, hypothesise, instrument, fix, regression-test.
+- `writing-for-agents`: how to write skills, `AGENTS.md`, and pointers so the agent stays predictable with fewer tokens.
+- `triage`, `wayfinder`, `prototype`, `handoff`: incoming work, work too big for one session, questions talk cannot settle, and moving a session without dragging the whole transcript.
+
+### Why I moved from Addy to Matt
+
+Keep this honest and short. You still use the habits Addy encoded. The daily driver changed.
+
+> Addy’s pack gave me the senior lifecycle. I still want a spec, tests, review, and a ship check. Over time I wanted a tighter daily loop. Matt’s skills start with grilling, so the agent stops guessing requirements. They are smaller and I invoke them myself, so I keep the decisions. The spec and tickets are handoff artifacts, so a fresh session can continue without the old conversation. That also matches how I manage tokens: load less, decide first, then code.
+
+If your real reason is different, replace this paragraph before the call. Do not criticise either author. Say the first pack taught the lifecycle, and the second pack now matches how you plan and ship.
+
+### How I create specs and tickets from grill-me
+
+This is the loop. Coding starts only after the spec is approved and the tickets exist.
+
+1. **Grill first.** Run `grill-me` on a loose idea, or `grill-with-docs` when the change sits in a repo. Leave plan mode off: plan mode hurries to a document, and you want questions. Answer actively. Push back, change scope, and say “I don’t know.” If a question needs a screen or a feel, prototype, then answer in one line.
+2. **Confirm shared understanding.** Grilling is done when the frontier is empty and you can defend each choice to someone who was not there. The agent looks up facts. You own the decisions.
+3. **Update the documentation if necessary.** Write ADRs for hard-to-reverse decisions. Update pointers so the next session can find the right files. Update `GLOSSARY.md` when a term settled. Do this before the spec, so the spec and the later tickets use the same docs.
+4. **Create the whole spec.** `to-spec` does not interview again. It records what you already decided: problem, solution, user stories, implementation decisions, test seams, and out of scope. Prefer existing seams. Aim for one seam per change. If the spec states something you never agreed, that line is a defect.
+5. **Review the spec.** Read it against the grill answers. Approve it only when the decisions, the out-of-scope list, and the seams match what you settled. If it is wrong, fix the spec before any ticket exists.
+6. **If the spec is approved, break it into tickets.** Use `to-tickets`. Each ticket is a manageable task for one session: a narrow complete path a user or caller can check when it lands. Name blocking edges. Review the split: granularity, real blockers, merge or split. Publish only after you approve.
+7. **Execute the tickets one by one.** One ticket, one fresh session. Test-first at the agreed seam. Run types, tests, and the build. Review the diff against the spec and the repo standards. Commit. Clear the session before the next ticket.
+
+For a bug, the same discipline applies with a shorter path: reproduce, write the failing test, fix, prove the test goes green, review.
+
+### Token minimization without losing quality
+
+Quality stays because the checks stay. Tokens drop because unused context stays on disk.
+
+What you do:
+
+- Keep always-on instructions short: build and test commands, hard constraints, and conventions the code cannot show. Move task-specific procedure into skills.
+- Use context pointers. A line that names a file and when to read it costs almost nothing until the task needs it. Pasting the document is paid on every request.
+- Load skills on demand. The description sits in context. The body loads when the task matches.
+- Share a project language in `GLOSSARY.md`. One agreed term replaces a paragraph, and names in code stay consistent.
+- One ticket, one fresh session. Long sessions slide into the dumb zone: the agent forgets constraints even though the tokens are still there.
+- Put noisy exploration in a subagent. The parent keeps the report, not the whole search.
+- Write decisions to the spec or ticket before you clear or compact. The file is the source of truth. The summary is secondary.
+- Match model and effort to the job. Use the stronger model for grilling and planning. Use a lighter pass for mechanical edits once the ticket is clear.
+- Let automated checks carry quality: types, tests, lint, build. A short ticket plus a failing test beats a long prompt.
+
+What you still refuse to cut: the grill, the doc update when a decision or pointer changed, the spec review, the failing test, the diff review, and the human check that the change is the right one. Token savings that skip those steps are a quality loss.
+
+### If they ask a follow-up
+
+**Do you still use Addy’s skills?**  
+> I still use the habits: spec before code, small slices, tests as proof, review before merge. The skills I reach for day to day are Matt’s, because grilling, specs, and tickets match how I start work.
+
+**What if grill-me takes too long?**  
+> I shrink the scope and grill a smaller piece. A session that only produces nods is a failed session. I would rather spend the time on decisions than spend it later unwinding guessed requirements.
+
+**How do you know the agent understood?**  
+> I ask it to restate the decisions, the out-of-scope list, and the test seam. Then I check that restatement against the spec and the code. A fluent summary is not evidence.
 
 ---
 
@@ -623,7 +749,7 @@ If they ask you to compare: use Q “REST vs GraphQL” in section 9.
 | CI/CD | Git, GitHub, review, and deploy pipelines. I want lint, test and build on every PR. |
 | Testing | Jest and Vitest familiarity. I test the risky paths and the API contract. |
 | Docker | Familiar. I use it to keep environments consistent. |
-| AI tools | Daily use, with review. See Q24. |
+| AI tools | Daily use, with review. Grill, update docs, spec, review, to-tickets, then execute. See Q24 and section 6A. |
 
 ---
 
@@ -640,6 +766,7 @@ Pick two or three. Write the answers down.
 7. What is the salary band for this Lead role in Barcelona?
 8. The site says Wizeline joined Cognizant. How has day-to-day delivery in Barcelona changed since the close?
 9. How does the team use AI tools in delivery today, and is this product team using AWS as the main cloud?
+10. When an agent writes a change, what does this team require before merge: spec, tests, review, or all three?
 
 Save deep GraphQL or AWS design questions for the engineers.
 
@@ -656,6 +783,7 @@ Never end with “No, I think you covered everything.”
 - Why Wizeline: three reasons from Q4, using one fact from the site.
 - Notice period, start date, salary band, on-site: yes.
 - Two stories ready: Textil Olius, and Story F for the ISS React migration. Story B is the short Abertis version.
+- If asked how you work with AI: 90-second answer in section 6A. Grill, update docs, spec, review, to-tickets, then execute one by one. Tokens stay small. Quality stays on tests and review.
 - Two questions for Alejandro, including the client account if he has not named it.
 - After the call: send a short thank-you the same day, confirm interest, and repeat your availability if needed.
 
@@ -678,6 +806,7 @@ If you pass this call, prepare:
 - React task: fetch data, loading and error states, list performance.
 - Design: a GraphQL API for articles, authors and sections; caching with CloudFront; PostgreSQL on RDS; S3 for media.
 - Client scenario: scope change, delay, disagreement, explaining a technical risk in plain language.
+- AI workflow, if they go deeper: section 6A. Grill-me, update ADRs and pointers, write and review the spec, to-tickets, then execute one by one. Token control without dropping the quality bar.
 
 For live coding: say your assumptions, start with a correct simple solution, then improve it. If you are stuck, say what you are trying.
 
@@ -692,6 +821,7 @@ Keep:
 - Honest gap plus a ramp plan.
 - Client language: outcome, risk, date, users.
 - One or two facts from wizeline.ai in the Why Wizeline answer: Cognizant, Barcelona, publishing, AI-driven, AWS.
+- Your real AI loop: grill-me, update docs if needed, create and review the whole spec, to-tickets, then execute one by one. Addy for the lifecycle bar. Matt for the daily driver. Tokens down, tests and review still on.
 
 Avoid:
 
@@ -704,6 +834,9 @@ Avoid:
 - Salary first, before you know their band.
 - Reciting the whole Wizeline website, or saying you will work on Dow Jones before Alejandro confirms the account.
 - Quoting Wizeline marketing numbers, such as subscriber growth or editorial time saved, as if they were your results.
+- Reciting either skills repo, or saying you let the agent plan and code without grilling first.
+- Saying you skip the spec review, or that you cut tickets before the spec is approved.
+- Claiming token savings by skipping the spec, the tests, or the review.
 
 ---
 
@@ -713,6 +846,7 @@ Avoid:
 2. Speak Q3, Q4, Q5, Q8, Q11. Q4 and Q8 should sound like you read wizeline.ai.
 3. Speak Story A, Story B, and Story F. Story F is the answer for a problem you found and solved.
 4. Speak the GraphQL and AWS gap answers.
-5. Ask two questions from section 12 as if Alejandro were on the call.
+5. Speak the 90-second AI workflow in section 6A. If you have time, speak the 2-minute loop.
+6. Ask two questions from section 12 as if Alejandro were on the call.
 
 If a sentence is not true, change it before the interview.
